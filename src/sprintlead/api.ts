@@ -193,6 +193,23 @@ export const prepareSale = createServerFn({ method: "POST" })
     return readWorkspace();
   });
 
+export const listChat = createServerFn({ method: "GET" })
+  .validator((brain: string) => (brain === "nvidia" ? "nvidia" : "agnes"))
+  .handler(async ({ data }) => {
+    const { listChat: read } = await import("./chat.server");
+    return read(data);
+  });
+
+export const sendChat = createServerFn({ method: "POST" })
+  .validator((input: { brain: string; text: string }) => {
+    if (!input?.text?.trim()) throw new Error("Écrivez un message.");
+    return { brain: input.brain === "nvidia" ? "nvidia" as const : "agnes" as const, text: input.text };
+  })
+  .handler(async ({ data }) => {
+    const { sendChat: write } = await import("./chat.server");
+    return write(data.brain, data.text);
+  });
+
 export const latestChantier = createServerFn({ method: "GET" }).handler(async () => {
   const { latestChantier: read } = await import("./chantier.server");
   return read();

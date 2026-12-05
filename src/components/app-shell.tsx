@@ -1,10 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Building2, House, Mail, RefreshCw } from "lucide-react";
+import { Building2, House, Mail, MessageCircle, RefreshCw } from "lucide-react";
 import { cn } from "./cn";
 import { useWorkspace } from "@/sprintlead/sprint-context";
 
 const NAV = [
   { to: "/", label: "Accueil", icon: House },
+  { to: "/discussion", label: "Discussion", icon: MessageCircle },
   { to: "/companies", label: "Entreprises", icon: Building2 },
   { to: "/approaches", label: "Messages", icon: Mail },
   { to: "/radar", label: "Suivi", icon: RefreshCw },
