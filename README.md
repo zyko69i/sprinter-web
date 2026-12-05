@@ -37,7 +37,28 @@ src/sprintlead/
     └── crm_export.ts
 ```
 
-Les sources Places, SIRENE et sites lisent aujourd'hui un registre local déterministe (entreprises fictives). Les fonctions ont la forme des connecteurs : même entrée, même fiche unifiée, pour brancher les vraies API sans changer le reste.
+## Lancer
+
+Node 22 ou plus.
+
+```bash
+npm install
+npm run dev
+```
+
+L'application écoute sur [http://localhost:5173](http://localhost:5173).
+
+| Script | Rôle |
+| --- | --- |
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build de production |
+| `npm run preview` | Sert le build |
+| `npm run typecheck` | Vérifie TypeScript |
+
+Le paquet npm s'appelle `sprinter-web`. Le produit s'appelle Sprintlead.
+
+Les sources Places, SIRENE et sites lisent un registre local d'entreprises fictives. Les fonctions ont déjà la forme des connecteurs.
+
 
 ## Ce que ça ne fait pas
 
