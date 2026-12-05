@@ -1,4 +1,4 @@
-export type SourceId = "google_places" | "sirene" | "official_site";
+export type SourceId = "sirene" | "adresse" | "openstreetmap" | "official_site";
 
 export type SignalKind =
   | "slow_site"
@@ -35,56 +35,24 @@ export type CompanyRecord = {
   legalForm: string;
   createdYear: number;
   employees: string;
-  rating: number;
-  reviewCount: number;
-  reviewDelta30d: number;
+  rating: number | null;
+  reviewCount: number | null;
+  reviewDelta30d: number | null;
   website: string | null;
-  phone: string;
-  hasContactForm: boolean;
-  mobileScore: number;
-  loadMs: number;
-  hasBooking: boolean;
+  phone: string | null;
+  hasContactForm: boolean | null;
+  mobileScore: number | null;
+  loadMs: number | null;
+  hasBooking: boolean | null;
   hoursStale: boolean;
-  responseRate: number;
+  openingHours: string | null;
+  responseRate: number | null;
   placeId: string;
-};
-
-export type RawPlace = {
-  placeId: string;
-  companyId: string;
-  name: string;
-  address: string;
-  city: string;
-  rating: number;
-  reviewCount: number;
-  reviewDelta30d: number;
-  phone: string;
-  website: string | null;
-};
-
-export type RawSirene = {
-  placeId: string;
-  companyId: string;
-  siren: string;
-  siret: string;
-  naf: string;
-  nafLabel: string;
-  legalForm: string;
-  createdYear: number;
-  employees: string;
-  trade: string;
-};
-
-export type RawSite = {
-  placeId: string;
-  companyId: string;
-  website: string | null;
-  hasContactForm: boolean;
-  mobileScore: number;
-  loadMs: number;
-  hasBooking: boolean;
-  hoursStale: boolean;
-  responseRate: number;
+  registryActive: boolean;
+  siteChecked: boolean;
+  osmMatched: boolean;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type ScoreLine = { label: string; points: number };
@@ -108,6 +76,14 @@ export type Draft = {
 
 export type DraftSet = Record<DraftChannel, Draft>;
 
+export type SaleKit = {
+  preparedAt: string;
+  mapUrl: string;
+  websiteFound: boolean;
+  pages: string[];
+  pitch: string;
+};
+
 export type ScoredOpportunity = {
   company: CompanyRecord;
   signals: Signal[];
@@ -117,6 +93,7 @@ export type ScoredOpportunity = {
   breakdown: ScoreLine[];
   twin: TwinMatch;
   drafts: DraftSet;
+  sale?: SaleKit;
 };
 
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -151,6 +128,15 @@ export type RadarHit = {
   at: string;
 };
 
+export type SearchZone = {
+  cityLabel: string;
+  citycode: string;
+  depcode: string;
+  postals: string[];
+  naf: string[];
+  query: string;
+};
+
 export type MissionRun = {
   missionId: string;
   ranAt: string;
@@ -159,6 +145,7 @@ export type MissionRun = {
   extractedCount: number;
   sourceCounts: Record<SourceId, number>;
   radarHits: RadarHit[];
+  zone: SearchZone;
 };
 
 export type Playbook = {
@@ -186,4 +173,12 @@ export type DraftContext = {
   signals: Signal[];
   mission: Mission;
   playbook: Playbook;
+};
+
+export type Workspace = {
+  missions: Mission[];
+  runs: Record<string, MissionRun>;
+  activeMissionId: string | null;
+  approvals: Record<string, ApprovalStatus>;
+  edits: Record<string, string>;
 };

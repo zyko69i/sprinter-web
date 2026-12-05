@@ -1,7 +1,8 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
-import { AuthProvider } from "@/lib/auth/provider";
-import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { AppShell } from "@/components/app-shell";
+import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { AuthProvider } from "@/lib/auth/provider";
+import { SprintProvider } from "@/sprintlead/sprint-context";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -10,7 +11,10 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Sprintlead" },
-      { name: "description", content: "Contexte, signaux, Twin et approches. Rien ne part sans vous." },
+      {
+        name: "description",
+        content: "Trouvez des entreprises, préparez le message, vous décidez de l'envoi.",
+      },
       { name: "theme-color", content: "#9A3412" },
     ],
     links: [
@@ -32,9 +36,11 @@ export const Route = createRootRoute({
       <body>
         <PreviewHostBridge />
         <AuthProvider>
-          <AppShell>
-            <Outlet />
-          </AppShell>
+          <SprintProvider>
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          </SprintProvider>
         </AuthProvider>
         <Scripts />
       </body>

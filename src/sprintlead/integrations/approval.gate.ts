@@ -16,11 +16,11 @@ export function approvalGate(status: ApprovalStatus): GateDecision {
   if (status === "rejected") {
     return {
       allowed: false,
-      reason: "Approche refusée. Le gate bloque l'export et tout envoi.",
+      reason: "Message refusé. L'export reste fermé. Rien n'est envoyé.",
     };
   }
   return {
     allowed: false,
-    reason: "En attente de validation. Le brouillon reste interne.",
+    reason: "Validez l'email pour exporter la fiche. Rien n'est envoyé.",
   };
 }

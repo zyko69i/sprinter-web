@@ -1,97 +1,186 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
-import { PageIntro, Panel, ScoreValue } from "@/components/ui";
-import { formatWhen } from "@/sprintlead/format";
-import { useSprintStore } from "@/sprintlead/store";
+import { Chantier } from "@/sprintlead/interfaces/web_app/chantier";
+import { KeyBox } from "@/sprintlead/interfaces/web_app/key-box";
+import { approvalKey } from "@/sprintlead/format";
+import { useSprint, useWorkspace } from "@/sprintlead/sprint-context";
+import type { ApprovalStatus, Mission, MissionRun } from "@/sprintlead/types";
 
-const STEPS = [
-  { n: "01", title: "Mission", text: "Une cible, une offre. Ce contexte traverse toute la chaîne." },
-  { n: "02", title: "Extraction", text: "Places, SIRENE et sites officiels fondus en une fiche." },
-  { n: "03", title: "Signaux", text: "Besoin daté, sourcé, avec une confiance distincte du score." },
-  { n: "04", title: "Twin", text: "Le profil idéal, pas le code NAF. Le secteur seul se trompe." },
-  { n: "05", title: "Approche", text: "Email, WhatsApp, appel. Rien ne part sans validation." },
-  { n: "06", title: "Radar", text: "La mission se relit. Le CRM ne reçoit que ce que vous validez." },
+const PATH = [
+  {
+    title: "Chercher des entreprises",
+    text: "Un métier et une ville. Le registre renvoie les SIRET. Vous choisissez, puis le site et la vente sont préparés.",
+  },
+  {
+    title: "Relire les messages",
+    text: "Email, WhatsApp ou appel. Rien ne part tant que vous n'avez pas validé.",
+  },
+  {
+    title: "Suivre ensuite",
+    text: "Vous pouvez relire le registre plus tard. Ce n'est pas par là qu'on commence.",
+  },
 ];
 
 export function MissionsPage() {
-  const missions = useSprintStore((state) => state.missions);
-  const runs = useSprintStore((state) => state.runs);
-  const setActive = useSprintStore((state) => state.setActive);
-  const activeId = useSprintStore((state) => state.activeMissionId);
-
-  const waiting = Object.values(runs).reduce((count, run) => {
-    return (
-      count +
-      run.opportunities.filter((item) => item.score >= 60).length
-    );
-  }, 0);
+  const { activate, loading, error } = useSprint();
+  const { missions, runs, activeMissionId, approvals } = useWorkspace();
+  const mission = missions.find((item) => item.id === activeMissionId) ?? missions[0];
+  const run = mission ? runs[mission.id] : undefined;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-10">
-      <PageIntro
-        kicker="Sprintlead"
-        title="Le contexte unique, de la cible au CRM."
-        lede="Vous définissez l'offre une fois. L'agent extrait, qualifie, compare au Twin et prépare l'approche. L'envoi reste humain."
-        action={
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8 md:py-14">
+      <KeyBox />
+      <Chantier />
+      <div className="mt-12">
+      {!loading && !mission ? <Start /> : null}
+      {mission ? (
+        <Continue mission={mission} run={run} approvals={approvals} />
+      ) : null}
+
+      {error ? <p className="mt-4 text-sm text-copper">{error}</p> : null}
+      {loading ? <p className="mt-6 text-sm text-muted">Chargement…</p> : null}
+
+      {missions.length > 0 ? (
+        <section className="mt-14">
+          <h2 className="font-display text-2xl text-ink">Vos missions</h2>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {missions.map((item) => {
+              const active = item.id === (mission?.id ?? activeMissionId);
+              return (
+                <li key={item.id} className="flex items-center justify-between gap-4 py-4">
+                  <div>
+                    <p className="text-lg text-ink">{item.name}</p>
+                    <p className="mt-1 text-sm text-muted">
+                      {item.city} · {item.target}
+                      {active ? " · en cours" : ""}
+                    </p>
+                  </div>
+                  {!active ? (
+                    <Link
+                      to="/"
+                      onClick={() => void activate(item.id)}
+                      className="inline-flex min-h-11 shrink-0 items-center text-sm text-ink underline decoration-line underline-offset-4"
+                    >
+                      Reprendre
+                    </Link>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
           <Link
             to="/mission/new"
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-4 text-sm font-medium text-paper"
+            className="mt-4 inline-flex min-h-11 items-center text-sm text-ink underline decoration-line underline-offset-4"
           >
-            Nouvelle mission
+            Créer une autre mission
           </Link>
-        }
-      />
-
-      <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {STEPS.map((step) => (
-          <li key={step.n} className="rounded-2xl border border-line bg-surface p-4">
-            <p className="font-display text-2xl text-copper">{step.n}</p>
-            <h2 className="mt-1 text-lg text-ink">{step.title}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{step.text}</p>
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-10 flex items-end justify-between gap-4">
-        <h2 className="font-display text-3xl text-ink">Missions</h2>
-        <p className="text-sm text-muted tabular-nums">{waiting} fiches à 60 ou plus</p>
-      </div>
-
-      <div className="mt-4 grid gap-3">
-        {missions.map((mission) => {
-          const run = runs[mission.id];
-          const top = run?.opportunities[0];
-          const active = mission.id === activeId;
-          return (
-            <Panel key={mission.id} className={active ? "border-l-4 border-l-copper" : undefined}>
-              <div className="grid gap-4 p-4 md:grid-cols-[1fr_auto] md:items-center md:p-5">
-                <div>
-                  <p className="text-xs tracking-widest text-muted uppercase">
-                    {mission.city} · {mission.target}
-                  </p>
-                  <h3 className="mt-1 text-2xl text-ink">{mission.name}</h3>
-                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">{mission.offer}</p>
-                  <p className="mt-3 text-sm text-ink">
-                    {run ? `${run.opportunities.length} fiches` : "Pas encore lancée"}
-                    {mission.nextRunAt ? ` · radar ${formatWhen(mission.nextRunAt)}` : ""}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-4 md:flex-col md:items-end">
-                  {top ? <ScoreValue value={top.score} /> : <span className="text-muted">—</span>}
-                  <Link
-                    to="/console"
-                    onClick={() => setActive(mission.id)}
-                    className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-copper"
-                  >
-                    Ouvrir
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            </Panel>
-          );
-        })}
+        </section>
+      ) : null}
       </div>
     </main>
   );
+}
+
+function Start() {
+  return (
+    <>
+      <p className="text-sm text-muted">Ensuite</p>
+      <h1 className="mt-2 font-display text-4xl leading-tight text-ink md:text-5xl">Cherchez des entreprises.</h1>
+      <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
+        Indiquez qui vous cherchez et ce que vous proposez. Sprintlead trouve les entreprises et prépare les messages. Vous décidez de la suite.
+      </p>
+      <Link
+        to="/mission/new"
+        className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-5 text-sm font-medium text-paper"
+      >
+        Créer une mission
+      </Link>
+      <ol className="mt-12 divide-y divide-line border-y border-line">
+        {PATH.map((step, index) => (
+          <li key={step.title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-4">
+            <span className="text-sm text-muted tabular-nums">{index + 1}</span>
+            <div>
+              <h2 className="text-lg text-ink">{step.title}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Continue({
+  mission,
+  run,
+  approvals,
+}: {
+  mission: Mission;
+  run: MissionRun | undefined;
+  approvals: Record<string, ApprovalStatus>;
+}) {
+  const count = run?.opportunities.length ?? 0;
+  const pending = pendingEmails(mission.id, run, approvals);
+  const empty = count === 0;
+
+  const title = empty ? "Relancer la recherche" : "Voir les entreprises trouvées";
+  const text = empty
+    ? "Aucune entreprise retenue pour cette mission. Relisez le registre, ou élargissez le métier et la ville."
+    : `${count === 1 ? "Une entreprise correspond" : `${count} entreprises correspondent`} à ${mission.target} à ${mission.city}. Ouvrez une fiche pour voir pourquoi.`;
+
+  return (
+    <>
+      <p className="text-sm text-muted">Mission en cours</p>
+      <h1 className="mt-2 font-display text-4xl leading-tight text-ink md:text-5xl">{mission.name}</h1>
+      <p className="mt-3 max-w-xl text-base leading-relaxed text-muted">{mission.offer}</p>
+
+      <section className="mt-8 rounded-2xl border border-line bg-surface p-5 md:p-6">
+        <p className="text-sm text-muted">Prochaine étape</p>
+        <h2 className="mt-1 font-display text-3xl text-ink">{title}</h2>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">{text}</p>
+        {empty ? (
+          <Link
+            to="/radar"
+            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-5 text-sm font-medium text-paper"
+          >
+            Aller au suivi
+          </Link>
+        ) : (
+          <Link
+            to="/companies"
+            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-5 text-sm font-medium text-paper"
+          >
+            Voir les entreprises
+          </Link>
+        )}
+      </section>
+
+      {pending > 0 ? (
+        <p className="mt-4 text-sm text-copper">
+          {pending === 1 ? "Un message attend votre validation." : `${pending} messages attendent votre validation.`}{" "}
+          <Link to="/approaches" className="underline underline-offset-4">
+            Les relire
+          </Link>
+        </p>
+      ) : count > 0 ? (
+        <p className="mt-4 text-sm text-muted">
+          Les messages prioritaires sont validés.{" "}
+          <Link to="/radar" className="text-ink underline underline-offset-4">
+            Suivre plus tard
+          </Link>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function pendingEmails(
+  missionId: string,
+  run: MissionRun | undefined,
+  approvals: Record<string, ApprovalStatus>,
+) {
+  if (!run) return 0;
+  const shortlist = run.opportunities.filter((item) => item.score >= 55).slice(0, 5);
+  const list = shortlist.length > 0 ? shortlist : run.opportunities.slice(0, 3);
+  return list.filter((item) => (approvals[approvalKey(missionId, item.company.id, "email")] ?? "pending") === "pending")
+    .length;
 }

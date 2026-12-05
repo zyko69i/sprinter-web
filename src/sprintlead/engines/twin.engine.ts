@@ -5,8 +5,9 @@ import type { CompanyRecord, IcpProfile, Mission, Playbook, Signal, TwinMatch } 
 const REFERENCE_YEAR = 2026;
 
 /**
- * Twin ne matche pas un secteur. Il compare la fiche à un profil de client idéal :
- * ancienneté, volume d'avis, et surtout le trou qui correspond à l'offre.
+ * Twin compare la fiche à un profil idéal à partir de faits observés :
+ * ancienneté SIRENE, trou de contact lu sur le site, horaires OSM.
+ * Le volume d'avis n'entre dans le score que s'il a été mesuré.
  */
 export function matchTwin(
   company: CompanyRecord,
@@ -23,41 +24,51 @@ export function matchTwin(
   else if (years >= 4) match += 10;
   else match += 6;
 
-  if (company.reviewCount >= icp.minReviews) match += 16;
-  else if (company.reviewCount >= 15) match += 8;
-  else match += 4;
+  if (company.reviewCount == null) {
+    match += 4;
+    reasons.push("Aucun volume d'avis n'a été lu. Ce terme du profil idéal reste neutre, il n'est pas estimé.");
+  } else if (company.reviewCount >= icp.minReviews) {
+    match += 16;
+  } else if (company.reviewCount >= 15) {
+    match += 8;
+  } else {
+    match += 4;
+  }
 
   if (icp.wantsFormGap) {
-    if (!company.website || !company.hasContactForm) {
+    if (!company.website || company.hasContactForm === false) {
       match += 28;
       reasons.push(
         company.website
-          ? "Le site existe, mais sans formulaire : le besoin n'est pas le métier, c'est le chemin de contact."
-          : "Pas de site. Le secteur dirait « plombier ». Twin lit une vitrine absente.",
+          ? "Le site a été lu : pas de formulaire. Le besoin n'est pas le code NAF, c'est le chemin de contact."
+          : "Pas de site dans les sources branchées. Twin lit une vitrine absente, pas un métier.",
       );
+    } else if (company.hasContactForm == null) {
+      match += 8;
+      reasons.push("Le site annoncé n'a pas pu être lu. Le formulaire reste inconnu, donc peu scoré.");
     } else {
       match += 2;
-      reasons.push("Le contact est déjà outillé. Le trou digital est faible, malgré le bon code NAF.");
+      reasons.push("Un formulaire a été trouvé dans le HTML. Le trou de contact est faible.");
     }
   }
 
   if (icp.wantsBookingGap) {
-    if (!company.hasBooking) {
+    if (company.hasBooking === false) {
       match += 22;
-      reasons.push("Aucune prise de rendez-vous en ligne, alors que l'offre de la mission porte là-dessus.");
+      reasons.push("Le HTML ne contient pas de prise de rendez-vous, alors que l'offre de la mission porte là-dessus.");
+    } else if (company.hasBooking == null) {
+      match += 4;
     } else {
       match += 2;
     }
   }
 
-  if (company.reviewDelta30d >= 8) {
+  if (company.reviewDelta30d != null && company.reviewDelta30d >= 8) {
     match += 10;
-    reasons.push(
-      `+${company.reviewDelta30d} avis en 30 jours : la demande est chaude, le canal ne suit pas.`,
-    );
+    reasons.push(`+${company.reviewDelta30d} avis en 30 jours : variation réellement observée.`);
   }
 
-  if (company.loadMs >= 2500) match += 6;
+  if (company.loadMs != null && company.loadMs >= 2500) match += 6;
 
   if (signals.some((signal) => signal.kind === "rating_gap")) {
     match += 8;
@@ -81,9 +92,9 @@ export function matchTwin(
 
 export function twinVerdict(match: TwinMatch): string {
   const gap = match.sectorOnly - match.match;
-  if (gap >= 25) return "Le secteur survend cette fiche";
-  if (gap <= -8) return "Twin voit un besoin que le secteur sous-estime";
-  return "Twin confirme la lecture secteur";
+  if (gap >= 25) return "Le métier correspond, mais ce n'est pas le profil que vous visez.";
+  if (gap <= -8) return "Cette entreprise colle mieux à votre offre que le métier seul ne le laisse penser.";
+  return "Le métier et le profil visé racontent la même chose.";
 }
 
 export type { IcpProfile };

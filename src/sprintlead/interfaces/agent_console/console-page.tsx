@@ -1,22 +1,33 @@
 import { Link } from "@tanstack/react-router";
-import { PageIntro, Panel } from "@/components/ui";
-import { formatWhen, sourceLabel } from "@/sprintlead/format";
-import { useSprintStore } from "@/sprintlead/store";
+import { PageIntro } from "@/components/ui";
+import { formatWhen } from "@/sprintlead/format";
+import { useWorkspace } from "@/sprintlead/sprint-context";
 import type { SourceId } from "@/sprintlead/types";
 
-const SOURCES: SourceId[] = ["google_places", "sirene", "official_site"];
+const SOURCES: { id: SourceId; label: string; unit: string }[] = [
+  { id: "sirene", label: "Registre des entreprises", unit: "fiches" },
+  { id: "adresse", label: "Adresses", unit: "fiches" },
+  { id: "openstreetmap", label: "Lieux sur la carte", unit: "fiches" },
+  { id: "official_site", label: "Sites internet", unit: "pages" },
+];
 
 export function ConsolePage() {
-  const mission = useSprintStore((state) =>
-    state.missions.find((item) => item.id === state.activeMissionId),
-  );
-  const run = useSprintStore((state) => (mission ? state.runs[mission.id] : undefined));
+  const { missions, runs, activeMissionId } = useWorkspace();
+  const mission = missions.find((item) => item.id === activeMissionId);
+  const run = mission ? runs[mission.id] : undefined;
 
   if (!mission || !run) {
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-10">
-        <PageIntro kicker="Console agent" title="Aucune mission active." />
-        <Link to="/mission/new" className="mt-6 inline-flex min-h-11 items-center text-copper">
+        <PageIntro
+          kicker="Détail"
+          title="Rien n'a encore été lu."
+          lede="Créez une mission. Cette page montre ensuite d'où viennent les entreprises."
+        />
+        <Link
+          to="/mission/new"
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-4 text-sm font-medium text-paper"
+        >
           Créer une mission
         </Link>
       </main>
@@ -24,49 +35,41 @@ export function ConsolePage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-10">
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8 md:py-12">
       <PageIntro
-        kicker="Console agent"
-        title={mission.name}
-        lede={`${mission.target} à ${mission.city}. Chaîne exécutée le ${formatWhen(run.ranAt)}. L'agent prépare, il n'envoie pas.`}
+        kicker="Détail"
+        title="Ce qui a été lu"
+        lede={`${mission.name}. Recherche du ${formatWhen(run.ranAt)}. Ces chiffres expliquent la liste, ils ne remplacent pas la prochaine étape.`}
+        action={
+          <Link
+            to="/companies"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-4 text-sm font-medium text-paper"
+          >
+            Voir les entreprises
+          </Link>
+        }
       />
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-3">
+      <dl className="mt-8 divide-y divide-line border-y border-line">
         {SOURCES.map((source) => (
-          <Panel key={source} className="p-4">
-            <p className="text-xs tracking-widest text-muted uppercase">{sourceLabel(source)}</p>
-            <p className="mt-2 font-display text-4xl tabular-nums text-ink">{run.sourceCounts[source]}</p>
-            <p className="text-sm text-muted">fiches lues</p>
-          </Panel>
+          <div key={source.id} className="flex items-baseline justify-between gap-4 py-3">
+            <dt className="text-ink">{source.label}</dt>
+            <dd className="text-sm text-muted tabular-nums">
+              {run.sourceCounts[source.id] ?? 0} {source.unit}
+            </dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
-      <ol className="mt-8 grid gap-3">
+      <h2 className="mt-12 font-display text-3xl text-ink">Comment la liste a été faite</h2>
+      <ol className="mt-4 divide-y divide-line border-y border-line">
         {run.events.map((event) => (
-          <li key={event.step} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 rounded-2xl border border-line bg-surface p-4">
-            <span className="font-display text-2xl text-copper tabular-nums">0{event.step}</span>
-            <div>
-              <h2 className="text-xl text-ink">{event.title}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-muted">{event.detail}</p>
-            </div>
+          <li key={event.step} className="py-4">
+            <h3 className="text-lg text-ink">{event.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{event.detail}</p>
           </li>
         ))}
       </ol>
-
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link
-          to="/companies"
-          className="inline-flex min-h-11 items-center rounded-full bg-copper px-4 text-sm font-medium text-paper"
-        >
-          Voir les {run.opportunities.length} opportunités
-        </Link>
-        <Link
-          to="/twin"
-          className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink"
-        >
-          Ouvrir Twin
-        </Link>
-      </div>
     </main>
   );
 }

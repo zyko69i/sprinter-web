@@ -3,5 +3,5 @@ import { RadarPage } from "@/sprintlead/interfaces/web_app/radar-page";
 
 export const Route = createFileRoute("/radar")({
   component: RadarPage,
-  head: () => ({ meta: [{ title: "Radar — Sprintlead" }] }),
+  head: () => ({ meta: [{ title: "Suivi — Sprintlead" }] }),
 });

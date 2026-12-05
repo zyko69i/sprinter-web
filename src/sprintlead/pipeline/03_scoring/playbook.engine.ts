@@ -27,9 +27,13 @@ export function scoreCompany(
     if (points > 0) breakdown.push({ label: signal.label, points });
   }
 
-  if (company.reviewDelta30d >= 8) {
+  if (company.reviewDelta30d != null && company.reviewDelta30d >= 8) {
     const intensity = Math.min(8, Math.round((company.reviewDelta30d - 8) / 3));
     if (intensity > 0) breakdown.push({ label: "Intensité du pic d'avis", points: intensity });
+  }
+
+  if (!company.registryActive) {
+    breakdown.push({ label: "Unité radiée", points: 0 });
   }
 
   const score = clampScore(breakdown.reduce((sum, line) => sum + line.points, 0));

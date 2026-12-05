@@ -2,11 +2,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button, PageIntro } from "@/components/ui";
 import { PLAYBOOKS, suggestPlaybookId } from "@/sprintlead/catalog";
-import { useSprintStore } from "@/sprintlead/store";
+import { useSprint } from "@/sprintlead/sprint-context";
 import type { RadarFrequency } from "@/sprintlead/types";
 
 export function MissionForm() {
-  const createMission = useSprintStore((state) => state.createMission);
+  const { create, busy } = useSprint();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [target, setTarget] = useState("plombier");
@@ -23,31 +23,38 @@ export function MissionForm() {
     setPlaybookId(suggestPlaybookId(value));
   }
 
-  function onSubmit(event: React.FormEvent) {
+  async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!name.trim() || !target.trim() || !city.trim() || !offer.trim()) {
-      setError("Nom, cible, ville et offre sont nécessaires. Ce contexte sert à toute la chaîne.");
+      setError("Indiquez un nom, un métier, une ville et votre offre.");
       return;
     }
-    createMission({
-      name: name.trim(),
-      target: target.trim(),
-      city: city.trim(),
-      offer: offer.trim(),
-      playbookId,
-      frequency,
-    });
-    void navigate({ to: "/console" });
+    setError("");
+    try {
+      await create({
+        name: name.trim(),
+        target: target.trim(),
+        city: city.trim(),
+        offer: offer.trim(),
+        playbookId,
+        frequency,
+      });
+      void navigate({ to: "/companies" });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "L'extraction a échoué.");
+    }
   }
+
+  const running = busy === "extraction";
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 md:px-8 md:py-10">
       <PageIntro
-        kicker="Étape 1"
-        title="Définir la mission."
-        lede="La cible et l'offre ne restent pas dans ce formulaire. Elles conditionnent l'extraction, le playbook, le Twin et les brouillons."
+        kicker="Nouvelle mission"
+        title="Qui cherchez-vous ?"
+        lede="Un métier et une ville. Le registre public renvoie jusqu'à cent SIRET. Le site n'est lu qu'après votre choix. Rien n'est envoyé."
       />
-      <form onSubmit={onSubmit} className="mt-8 grid gap-5 rounded-2xl border border-line bg-surface p-4 md:p-6">
+      <form onSubmit={(event) => void onSubmit(event)} className="mt-8 grid gap-5 rounded-2xl border border-line bg-surface p-4 md:p-6">
         <Field label="Nom de la mission" value={name} onChange={setName} placeholder="Plombiers Lyon — prise de rendez-vous" />
         <div className="grid gap-5 md:grid-cols-2">
           <Field label="Cible" value={target} onChange={onTarget} placeholder="plombier, restaurant, comptable…" />
@@ -64,7 +71,7 @@ export function MissionForm() {
         </label>
         <div className="grid gap-5 md:grid-cols-2">
           <label className="grid gap-2 text-sm">
-            <span className="font-medium text-ink">Playbook sectoriel</span>
+            <span className="font-medium text-ink">Activité</span>
             <select
               value={playbookId}
               onChange={(event) => setPlaybookId(event.target.value)}
@@ -78,7 +85,7 @@ export function MissionForm() {
             </select>
           </label>
           <label className="grid gap-2 text-sm">
-            <span className="font-medium text-ink">Fréquence radar</span>
+            <span className="font-medium text-ink">Relire</span>
             <select
               value={frequency}
               onChange={(event) => setFrequency(event.target.value as RadarFrequency)}
@@ -93,9 +100,14 @@ export function MissionForm() {
           {PLAYBOOKS.find((playbook) => playbook.id === playbookId)?.thesis}
         </p>
         {error ? <p className="text-sm text-copper">{error}</p> : null}
+        {running ? (
+          <p className="text-sm text-ink">Lecture du registre, des cartes et des sites trouvés…</p>
+        ) : null}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit">Lancer l'agent</Button>
-          <p className="self-center text-sm text-muted">Aucun envoi. La console montre la chaîne.</p>
+          <Button type="submit" disabled={running}>
+            {running ? "Recherche…" : "Chercher les entreprises"}
+          </Button>
+          <p className="self-center text-sm text-muted">Ensuite, vous verrez la liste.</p>
         </div>
       </form>
     </main>

@@ -1,7 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { CompaniesPage } from "@/sprintlead/interfaces/web_app/companies-page";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/companies")({
-  component: CompaniesPage,
-  head: () => ({ meta: [{ title: "Opportunités — Sprintlead" }] }),
+  component: () => <Outlet />,
 });

@@ -1,16 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Building2, Compass, GitCompare, Mail, Radio, Radar } from "lucide-react";
-import { useEffect } from "react";
-import { useSprintStore } from "@/sprintlead/store";
+import { Building2, House, Mail, RefreshCw } from "lucide-react";
 import { cn } from "./cn";
+import { useWorkspace } from "@/sprintlead/sprint-context";
 
 const NAV = [
-  { to: "/", label: "Missions", icon: Compass },
-  { to: "/console", label: "Console", icon: Radar },
-  { to: "/companies", label: "Opportunités", icon: Building2 },
-  { to: "/twin", label: "Twin", icon: GitCompare },
-  { to: "/approaches", label: "Approches", icon: Mail },
-  { to: "/radar", label: "Radar", icon: Radio },
+  { to: "/", label: "Accueil", icon: House },
+  { to: "/companies", label: "Entreprises", icon: Building2 },
+  { to: "/approaches", label: "Messages", icon: Mail },
+  { to: "/radar", label: "Suivi", icon: RefreshCw },
 ] as const;
 
 function isCurrent(path: string, to: string) {
@@ -20,13 +17,9 @@ function isCurrent(path: string, to: string) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (state) => state.location.pathname });
-  const missionName = useSprintStore(
-    (state) => state.missions.find((mission) => mission.id === state.activeMissionId)?.name ?? "",
-  );
-
-  useEffect(() => {
-    void useSprintStore.persist.rehydrate();
-  }, []);
+  const workspace = useWorkspace();
+  const missionName =
+    workspace.missions.find((mission) => mission.id === workspace.activeMissionId)?.name ?? "";
 
   return (
     <div className="min-h-screen bg-paper md:grid md:grid-cols-[232px_minmax(0,1fr)]">
@@ -61,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
         {missionName ? (
           <div className="hidden border-t border-line px-5 py-5 md:block">
-            <p className="text-xs tracking-widest text-muted uppercase">Mission active</p>
+            <p className="text-xs tracking-widest text-muted uppercase">Mission en cours</p>
             <p className="mt-2 text-sm leading-snug text-ink">{missionName}</p>
           </div>
         ) : null}

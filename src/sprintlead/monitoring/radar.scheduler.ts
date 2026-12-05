@@ -1,6 +1,5 @@
-import { buildOpportunity } from "../engines/opportunity";
 import { rankOpportunities } from "../pipeline/03_scoring/priority_ranker";
-import type { Mission, MissionRun, RadarFrequency, RadarHit } from "../types";
+import type { Mission, MissionRun, RadarFrequency, RadarHit, ScoredOpportunity } from "../types";
 
 export function nextRunIso(fromIso: string, frequency: RadarFrequency): string {
   const date = new Date(fromIso);
@@ -8,61 +7,106 @@ export function nextRunIso(fromIso: string, frequency: RadarFrequency): string {
   return date.toISOString();
 }
 
-/**
- * Passage radar : relit la mission, renforce un signal réel (avis) sur la meilleure fiche,
- * puis recalcule score, Twin et brouillons. Aucun envoi.
- */
-export function applyRadarPass(run: MissionRun, mission: Mission, now: string): MissionRun {
-  const prior = run.radarHits.filter((hit) => hit.missionId === mission.id);
-  if (run.opportunities.length === 0 || prior.length >= 3) {
-    return {
-      ...run,
-      ranAt: now,
-      events: withRadarEvent(run, "Passage radar terminé. Aucun signal nouveau sur les fiches suivies."),
-    };
-  }
-
-  const index = run.opportunities.findIndex((item) => item.company.reviewCount >= 15);
-  const targetIndex = index >= 0 ? index : 0;
-  const current = run.opportunities[targetIndex]!;
-  const boosted = {
-    ...current.company,
-    reviewCount: current.company.reviewCount + 6,
-    reviewDelta30d: current.company.reviewDelta30d + 6,
-  };
-  const refreshed = buildOpportunity(boosted, mission, now);
-  const opportunities = rankOpportunities(
-    run.opportunities.map((item, itemIndex) => (itemIndex === targetIndex ? refreshed : item)),
-  );
-  const hit: RadarHit = {
-    id: `${mission.id}:${current.company.id}:${prior.length + 1}`,
-    missionId: mission.id,
-    companyId: current.company.id,
-    companyName: current.company.name,
-    message: `+6 avis sur 7 jours. Score revu : ${current.score} → ${refreshed.score}.`,
-    at: now,
-  };
-
+function hit(mission: Mission, companyId: string, companyName: string, message: string, now: string, salt: string): RadarHit {
   return {
-    ...run,
-    ranAt: now,
-    opportunities,
-    radarHits: [hit, ...run.radarHits],
-    events: withRadarEvent(
-      run,
-      `${hit.companyName} : ${hit.message} Les brouillons ont été régénérés. Le gate d'envoi reste fermé.`,
-    ),
+    id: `${mission.id}:${companyId}:${salt}`,
+    missionId: mission.id,
+    companyId,
+    companyName,
+    message,
+    at: now,
   };
 }
 
-function withRadarEvent(run: MissionRun, detail: string): MissionRun["events"] {
-  const kept = run.events.filter((event) => event.step !== 6);
-  return [
-    ...kept,
-    {
-      step: 6,
-      title: "Radar & suivi",
-      detail,
-    },
-  ];
+/**
+ * Compare deux lectures réelles des mêmes fiches. Ne crée pas d'avis.
+ * Les fiches absentes de la nouvelle lecture sont conservées.
+ */
+export function mergeRadar(
+  previous: MissionRun,
+  refreshed: ScoredOpportunity[],
+  mission: Mission,
+  now: string,
+): MissionRun {
+  const hits: RadarHit[] = [];
+  const seen = new Set<string>();
+
+  refreshed.forEach((next, index) => {
+    seen.add(next.company.id);
+    const prev = previous.opportunities.find((item) => item.company.id === next.company.id);
+    if (!prev) {
+      hits.push(
+        hit(
+          mission,
+          next.company.id,
+          next.company.name,
+          `Nouvelle entreprise active au registre.`,
+          now,
+          `new-${index}`,
+        ),
+      );
+      return;
+    }
+    const changes: string[] = [];
+    if (prev.company.registryActive && !next.company.registryActive) {
+      changes.push("plus active au registre");
+    }
+    if ((prev.company.website ?? "") !== (next.company.website ?? "")) {
+      changes.push(`site ${prev.company.website ?? "absent"} → ${next.company.website ?? "absent"}`);
+    }
+    if ((prev.company.phone ?? "") !== (next.company.phone ?? "")) {
+      changes.push("téléphone publié modifié");
+    }
+    if (prev.company.hasContactForm !== next.company.hasContactForm && next.company.siteChecked) {
+      changes.push(next.company.hasContactForm ? "un formulaire est apparu" : "le formulaire n'est plus dans la page");
+    }
+    if (prev.company.hasBooking !== next.company.hasBooking && next.company.siteChecked) {
+      changes.push(next.company.hasBooking ? "une prise de rendez-vous est apparue" : "la prise de rendez-vous a disparu");
+    }
+    if (prev.company.employees !== next.company.employees) {
+      changes.push(`effectif ${prev.company.employees} → ${next.company.employees}`);
+    }
+    if (prev.company.loadMs != null && next.company.loadMs != null && Math.abs(prev.company.loadMs - next.company.loadMs) >= 800) {
+      changes.push(`temps de réponse ${prev.company.loadMs} ms → ${next.company.loadMs} ms`);
+    }
+    const prevKinds = new Set(prev.signals.map((signal) => signal.kind));
+    const added = next.signals.filter((signal) => !prevKinds.has(signal.kind));
+    if (added.length > 0) changes.push(`nouveaux indices : ${added.map((signal) => signal.label).join(", ")}`);
+    if (Math.abs(prev.score - next.score) >= 4) changes.push("le classement a changé");
+    if (changes.length > 0) {
+      hits.push(hit(mission, next.company.id, next.company.name, changes.join(" · "), now, `chg-${index}`));
+    }
+  });
+
+  const kept = previous.opportunities.filter((item) => !seen.has(item.company.id));
+  if (hits.length === 0) {
+    hits.push(
+      hit(
+        mission,
+        "registre",
+        "Registre",
+        "Les entreprises suivies ont été relues. Rien n'a changé.",
+        now,
+        "quiet",
+      ),
+    );
+  }
+
+  const opportunities = rankOpportunities([...refreshed, ...kept]);
+  const detail = hits.map((item) => `${item.companyName} : ${item.message}`).join(" ");
+
+  return {
+    ...previous,
+    ranAt: now,
+    opportunities,
+    radarHits: [...hits, ...previous.radarHits].slice(0, 30),
+    events: [
+      ...previous.events.filter((event) => event.step !== 6),
+      {
+        step: 6,
+        title: "Relecture",
+        detail: `${detail} Les messages des entreprises relues ont été préparés à nouveau. Rien n'est envoyé.`,
+      },
+    ],
+  };
 }

@@ -1,76 +1,93 @@
-import { Button, PageIntro, Panel } from "@/components/ui";
+import { Link } from "@tanstack/react-router";
+import { Button, PageIntro } from "@/components/ui";
 import { formatWhen } from "@/sprintlead/format";
-import { useSprintStore } from "@/sprintlead/store";
+import { useSprint, useWorkspace } from "@/sprintlead/sprint-context";
 
 export function RadarPage() {
-  const missions = useSprintStore((state) => state.missions);
-  const runs = useSprintStore((state) => state.runs);
-  const activeId = useSprintStore((state) => state.activeMissionId);
-  const runRadar = useSprintStore((state) => state.runRadar);
-  const setActive = useSprintStore((state) => state.setActive);
-  const activeRun = runs[activeId];
+  const { activate, radar, busy, error } = useSprint();
+  const { missions, runs, activeMissionId } = useWorkspace();
+  const activeRun = activeMissionId ? runs[activeMissionId] : undefined;
   const hits = activeRun?.radarHits ?? [];
+  const running = busy === "radar";
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-10">
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8 md:py-12">
       <PageIntro
-        kicker="Radar"
-        title="La mission se relit toute seule."
-        lede="Le radar reprend les entreprises déjà suivies et cherche un signal nouveau. Il ne contacte personne. Vous décidez ensuite, dans Approches."
+        kicker="Suivi"
+        title="Relire plus tard."
+        lede="Ce n'est pas la première étape. Quand une mission existe déjà, vous pouvez relire le registre et les sites. Personne n'est contacté."
         action={
-          <Button
-            onClick={() => runRadar(activeId)}
-            disabled={!activeRun}
-          >
-            Lancer un passage
-          </Button>
+          activeRun ? (
+            <Button onClick={() => activeMissionId && void radar(activeMissionId)} disabled={running}>
+              {running ? "Relecture…" : "Relancer la recherche"}
+            </Button>
+          ) : (
+            <Link
+              to="/mission/new"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-4 text-sm font-medium text-paper"
+            >
+              Créer une mission
+            </Link>
+          )
         }
       />
+      {error ? <p className="mt-4 text-sm text-copper">{error}</p> : null}
+      {running ? <p className="mt-3 text-sm text-muted">Relecture en cours. Cela peut prendre un moment.</p> : null}
+      {!activeRun && missions.length > 0 ? (
+        <p className="mt-4 text-sm text-muted">Choisissez une mission ci-dessous pour pouvoir relancer la recherche.</p>
+      ) : null}
 
-      <div className="mt-8 grid gap-3">
+      <ul className="mt-8 divide-y divide-line border-y border-line">
+        {missions.length === 0 ? <li className="py-4 text-sm text-muted">Aucune mission à suivre.</li> : null}
         {missions.map((mission) => {
-          const run = runs[mission.id];
-          const active = mission.id === activeId;
+          const active = mission.id === activeMissionId;
           return (
-            <Panel key={mission.id} className={active ? "border-l-4 border-l-copper p-4" : "p-4"}>
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h2 className="text-2xl text-ink">{mission.name}</h2>
-                  <p className="mt-1 text-sm text-muted">
-                    {mission.frequency === "daily" ? "Chaque jour" : "Chaque semaine"}
-                    {mission.nextRunAt ? ` · prochain passage ${formatWhen(mission.nextRunAt)}` : ""}
-                    {run ? ` · ${run.opportunities.length} fiches suivies` : ""}
-                  </p>
-                </div>
-                {!active ? (
-                  <Button variant="line" onClick={() => setActive(mission.id)}>
-                    Suivre celle-ci
-                  </Button>
-                ) : (
-                  <p className="text-sm text-copper">Mission suivie</p>
-                )}
+            <li key={mission.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <h2 className="text-xl text-ink">{mission.name}</h2>
+                <p className="mt-1 text-sm text-muted">
+                  {active ? "En cours · " : ""}
+                  {mission.frequency === "daily" ? "chaque jour" : "chaque semaine"}
+                  {mission.nextRunAt ? ` · prochain passage le ${formatWhen(mission.nextRunAt)}` : ""}
+                </p>
               </div>
-            </Panel>
+              {!active ? (
+                <Button variant="line" onClick={() => void activate(mission.id)}>
+                  Suivre celle-ci
+                </Button>
+              ) : null}
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      <h2 className="mt-10 font-display text-3xl text-ink">Journal</h2>
+      <h2 className="mt-12 font-display text-3xl text-ink">Ce qui a changé</h2>
       {hits.length === 0 ? (
         <p className="mt-3 text-sm text-muted">
-          Pas encore de passage sur la mission active. Le premier run a posé la base. Le bouton ci-dessus cherche un pic d'avis.
+          Pas encore de relecture sur la mission en cours. La première recherche a posé la liste.
         </p>
       ) : (
-        <ul className="mt-4 grid gap-3">
+        <ul className="mt-4 divide-y divide-line border-y border-line">
           {hits.map((hit) => (
-            <li key={hit.id} className="rounded-2xl border border-line bg-surface p-4">
-              <p className="text-xs tracking-widest text-muted uppercase">{formatWhen(hit.at)}</p>
-              <p className="mt-2 text-ink">{hit.companyName}</p>
+            <li key={hit.id} className="py-4">
+              <p className="text-sm text-muted">{formatWhen(hit.at)}</p>
+              <p className="mt-1 text-ink">{hit.companyName}</p>
               <p className="mt-1 text-sm leading-relaxed text-muted">{hit.message}</p>
             </li>
           ))}
         </ul>
       )}
+
+      <p className="mt-8 text-sm text-muted">
+        Le détail des sources lues est à part.{" "}
+        <Link to="/console" className="text-ink underline underline-offset-4">
+          Voir ce qui a été lu
+        </Link>
+        {" · "}
+        <Link to="/apports" className="text-ink underline underline-offset-4">
+          Voir les apports des bots
+        </Link>
+      </p>
     </main>
   );
 }
