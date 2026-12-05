@@ -4,7 +4,9 @@
   "private": true,
   "description": "Sprintlead — recherche, scoring, Twin et approches commerciales. Rien n'est envoyé sans validation.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite dev --host 0.0.0.0 --port 5173",
     "build": "vite build",
@@ -20,7 +22,7 @@
     "@vitejs/plugin-react": "^5.2.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.0.0",
-    "nitro": "^3.0.260",
+    "nitro": "3.0.261103-rc",
     "lucide-react": "^0.510.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
