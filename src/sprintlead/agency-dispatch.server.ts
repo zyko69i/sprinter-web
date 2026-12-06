@@ -230,6 +230,12 @@ export async function dispatchMissionToOpenClaw(
     if (new Set(returnedIds).size !== 6 || expectedIds.some((id) => !returnedIds.includes(id))) {
       throw new Error("OpenClaw n'a pas remis un rapport distinct pour chacun des six spécialistes.");
     }
+    const sourceAgentIds = reports.map((report) =>
+      report && typeof report === "object" ? String((report as { sourceAgentId?: unknown }).sourceAgentId ?? "") : "",
+    );
+    if (sourceAgentIds.some((id) => !id) || new Set(sourceAgentIds).size !== 6) {
+      throw new Error("Les six rapports doivent provenir de six bots OpenClaw existants et distincts. Aucun rapport n'a été enregistré.");
+    }
     const result = await saveAgencyReports(reports);
     saved += result.saved;
     result.agentIds.forEach((id) => agentIds.add(id));
