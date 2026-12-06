@@ -165,7 +165,7 @@ export const rewriteWithGrok = createServerFn({ method: "POST" })
       })}`,
     ].join("\n");
     const { proposeText } = await import("./models.server");
-    const proposed = await proposeText(facts);
+    const proposed = await proposeText(facts, "xai");
     if (!proposed.ok) return proposed;
     await setEdit(keyOf(mission.id, opportunity.company.id, data.channel), mission.id, proposed.text);
     return { ok: true as const, body: proposed.text };
@@ -243,12 +243,12 @@ export const listModels = createServerFn({ method: "GET" }).handler(async () => 
 export const saveModel = createServerFn({ method: "POST" })
   .validator((input: { secret: string; provider: string; address?: string }) => {
     if (!input?.secret?.trim()) throw new Error("Collez la clé.");
-    if (!input.provider || !["agnes", "nvidia", "openclaw", "tailscale"].includes(input.provider)) {
+    if (!input.provider || !["agnes", "nvidia", "xai", "openai", "openclaw", "tailscale"].includes(input.provider)) {
       throw new Error("Choisissez un nom.");
     }
     return {
       secret: input.secret,
-      provider: input.provider as "agnes" | "nvidia" | "openclaw" | "tailscale",
+      provider: input.provider as "agnes" | "nvidia" | "xai" | "openai" | "openclaw" | "tailscale",
       address: input.address ?? "",
     };
   })

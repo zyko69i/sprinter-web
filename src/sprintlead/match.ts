@@ -1,4 +1,4 @@
-import type { CompanyRecord, Mission, Playbook } from "./types";
+import type { CompanyRecord, Mission, Playbook } from "./types.ts";
 
 export function norm(value: string): string {
   return value

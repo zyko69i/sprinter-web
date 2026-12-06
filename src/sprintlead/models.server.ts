@@ -18,6 +18,8 @@ const PRESETS = {
 const NAMES = {
   agnes: "Agnès",
   nvidia: "NVIDIA",
+  xai: "Grok (xAI)",
+  openai: "OpenAI",
   openclaw: "OpenClaw",
   tailscale: "Tailscale",
 } as const;
@@ -281,7 +283,7 @@ export async function listModels(): Promise<StoredModel[]> {
     provider: row.provider,
     model: row.model,
     hint: row.hint,
-    isDefault: row.is_default,
+    isDefault: row.is_default && row.status === "active" && row.provider !== "tailscale",
     status: row.status === "active" ? "active" : "inactive",
     greeting: row.greeting,
   }));
@@ -312,8 +314,11 @@ export async function saveModel(input: { secret: string; provider: ServiceName; 
   const sql = await getSql();
   const existing = await sql<{ id: string }>`select id from sprint_models`;
   if (existing.length >= 8) throw new Error("Huit clés au plus.");
+  const defaults = await sql<{ id: string }>`
+    select id from sprint_models where is_default = true and status = 'active' and provider <> 'tailscale'`;
+  const makeDefault = found.provider !== "tailscale" && defaults.length === 0;
+  if (makeDefault) await sql`update sprint_models set is_default = false`;
   const id = `md_${crypto.randomUUID().slice(0, 8)}`;
-  const makeDefault = existing.length === 0;
   await sql`insert into sprint_models (id, label, provider, base_url, model, secret, hint, is_default, status, greeting)
     values (${id}, ${found.label}, ${found.provider}, ${found.baseUrl}, ${found.model}, ${secret}, ${hintOf(secret)}, ${makeDefault}, 'active', ${found.greeting})`;
   return machines;
@@ -384,7 +389,7 @@ export async function refreshModels(): Promise<StoredModel[]> {
 export async function setDefaultModel(id: string): Promise<void> {
   if (!/^md_[a-z0-9]+$/i.test(id)) throw new Error("Modèle inconnu.");
   const sql = await getSql();
-  const found = await sql<{ id: string }>`select id from sprint_models where id = ${id}`;
+  const found = await sql<{ id: string }>`select id from sprint_models where id = ${id} and status = 'active' and provider <> 'tailscale'`;
   if (found.length === 0) throw new Error("Modèle inconnu.");
   await sql`update sprint_models set is_default = false`;
   await sql`update sprint_models set is_default = true where id = ${id}`;
@@ -394,9 +399,12 @@ export async function deleteModel(id: string): Promise<void> {
   if (!/^md_[a-z0-9]+$/i.test(id)) throw new Error("Modèle inconnu.");
   const sql = await getSql();
   await sql`delete from sprint_models where id = ${id}`;
-  const left = await sql<{ id: string }>`select id from sprint_models where is_default = true`;
+  const left = await sql<{ id: string }>`
+    select id from sprint_models where is_default = true and status = 'active' and provider <> 'tailscale'`;
   if (left.length === 0) {
-    const first = await sql<{ id: string }>`select id from sprint_models order by created_at limit 1`;
+    await sql`update sprint_models set is_default = false`;
+    const first = await sql<{ id: string }>`
+      select id from sprint_models where status = 'active' and provider <> 'tailscale' order by created_at limit 1`;
     if (first[0]) await sql`update sprint_models set is_default = true where id = ${first[0].id}`;
   }
 }
@@ -433,12 +441,37 @@ export async function askBrain(provider: "agnes" | "nvidia", system: string, use
   }
 }
 
-export async function proposeText(facts: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+export async function proposeText(
+  facts: string,
+  provider?: keyof typeof PRESETS,
+): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
   const sql = await getSql();
-  const rows = await sql<{ base_url: string; model: string; secret: string }>`
-    select base_url, model, secret from sprint_models where is_default = true limit 1`;
-  const chosen = rows[0];
-  if (!chosen) return { ok: false, error: "Ajoutez un modèle pour proposer le texte." };
+  let rows: { base_url: string; model: string; secret: string }[];
+  if (provider) {
+    rows = await sql<{ base_url: string; model: string; secret: string }>`
+      select base_url, model, secret from sprint_models
+      where provider = ${provider} and status = 'active'
+      order by created_at desc limit 1`;
+  } else {
+    rows = await sql<{ base_url: string; model: string; secret: string }>`
+      select base_url, model, secret from sprint_models
+      where is_default = true and status = 'active' and provider <> 'tailscale' limit 1`;
+  }
+  let chosen = rows[0];
+  if (!chosen && !provider) {
+    const fallback = await sql<{ base_url: string; model: string; secret: string }>`
+      select base_url, model, secret from sprint_models
+      where status = 'active' and provider <> 'tailscale' order by created_at desc limit 1`;
+    chosen = fallback[0];
+  }
+  if (!chosen) {
+    return {
+      ok: false,
+      error: provider === "xai"
+        ? "Ajoutez et activez une clé Grok (xAI) pour cette réécriture."
+        : "Ajoutez ou activez un modèle pour proposer le texte.",
+    };
+  }
   let response: Response;
   try {
     response = await fetch(`${chosen.base_url}/chat/completions`, {

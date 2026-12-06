@@ -9,11 +9,9 @@ export function MissionForm() {
   const { create, busy } = useSprint();
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const [target, setTarget] = useState("plombier");
-  const [city, setCity] = useState("Lyon");
-  const [offer, setOffer] = useState(
-    "Un site clair et une prise de rendez-vous pour les demandes qui arrivent hors horaires.",
-  );
+  const [target, setTarget] = useState("");
+  const [city, setCity] = useState("");
+  const [offer, setOffer] = useState("");
   const [playbookId, setPlaybookId] = useState("plomberie");
   const [frequency, setFrequency] = useState<RadarFrequency>("weekly");
   const [error, setError] = useState("");
@@ -57,8 +55,8 @@ export function MissionForm() {
       <form onSubmit={(event) => void onSubmit(event)} className="mt-8 grid gap-5 rounded-2xl border border-line bg-surface p-4 md:p-6">
         <Field label="Nom de la mission" value={name} onChange={setName} placeholder="Plombiers Lyon — prise de rendez-vous" />
         <div className="grid gap-5 md:grid-cols-2">
-          <Field label="Cible" value={target} onChange={onTarget} placeholder="plombier, restaurant, comptable…" />
-          <Field label="Ville" value={city} onChange={setCity} placeholder="Lyon" />
+          <Field label="Cible" value={target} onChange={onTarget} placeholder="Ex. plombier, restaurant, comptable…" />
+          <Field label="Ville" value={city} onChange={setCity} placeholder="Ex. Lyon" />
         </div>
         <label className="grid gap-2 text-sm">
           <span className="font-medium text-ink">Offre</span>
@@ -66,6 +64,7 @@ export function MissionForm() {
             value={offer}
             onChange={(event) => setOffer(event.target.value)}
             rows={4}
+            placeholder="Décrivez l'offre que vous souhaitez proposer."
             className="min-h-28 rounded-xl border border-line bg-paper px-3 py-3 text-base text-ink outline-none focus:border-ink"
           />
         </label>

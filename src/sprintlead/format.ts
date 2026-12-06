@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import type { SourceId } from "./types";
+import type { SourceId } from "./types.ts";
 
 export function formatWhen(iso: string): string {
   const date = new Date(iso);

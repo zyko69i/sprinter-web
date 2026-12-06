@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, PageIntro } from "@/components/ui";
 import { NO_OPPORTUNITIES } from "@/sprintlead/empty";
 import { useSprint, useWorkspace } from "@/sprintlead/sprint-context";
@@ -13,6 +13,13 @@ export function CompaniesPage() {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [localError, setLocalError] = useState("");
+
+  useEffect(() => {
+    setPicked([]);
+    setQuery("");
+    setLocalError("");
+  }, [activeMissionId]);
+
   const filtered = opportunities.filter((item) => {
     const haystack = `${item.company.name} ${item.company.siret} ${item.company.city}`.toLowerCase();
     return haystack.includes(query.trim().toLowerCase());
@@ -35,8 +42,12 @@ export function CompaniesPage() {
       return;
     }
     setLocalError("");
-    await prepare(mission.id, picked);
-    void navigate({ to: "/approaches" });
+    try {
+      await prepare(mission.id, picked);
+      void navigate({ to: "/approaches" });
+    } catch {
+      // The shared error state displays the reason; stay on the selection page.
+    }
   }
 
   return (
@@ -101,7 +112,13 @@ export function CompaniesPage() {
                   </Link>
                   <p className="mt-1 text-sm text-muted">
                     SIRET {item.company.siret} · {item.company.city}
-                    {item.sale?.websiteFound ? " · site trouvé" : item.sale ? " · pas de site trouvé" : ""}
+                    {item.sale?.websiteFound
+                      ? " · site trouvé"
+                      : item.sale
+                        ? item.company.osmMatched
+                          ? " · aucun site renseigné sur la fiche OSM"
+                          : " · site non vérifié"
+                        : ""}
                   </p>
                 </div>
                 <a

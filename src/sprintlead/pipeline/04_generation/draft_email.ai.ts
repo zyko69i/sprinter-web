@@ -1,4 +1,4 @@
-import { sourceLabel } from "../../format";
+import { sourceLabel } from "../../format.ts";
 import type { Draft, DraftContext } from "../../types";
 
 export function draftEmail(ctx: DraftContext): Draft {
@@ -14,13 +14,13 @@ export function draftEmail(ctx: DraftContext): Draft {
   const body = [
     "Bonjour,",
     "",
-    `Je vous écris pour ${company.name}, à ${company.city}.`,
+    `Je vous contacte au sujet de votre entreprise, ${company.name}, située à ${company.city}.`,
     "",
     mission.offer,
     "",
     proof,
     "",
-    `Si le sujet est d'actualité, je peux vous montrer en dix minutes ce que d'autres entreprises de ${company.trade} ont mis en place.`,
+    "Si le sujet est d'actualité, je peux vous présenter en dix minutes une piste concrète adaptée à votre entreprise.",
     "",
     "Bien à vous,",
   ].join("\n");

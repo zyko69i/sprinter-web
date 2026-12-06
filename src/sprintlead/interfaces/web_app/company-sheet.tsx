@@ -4,10 +4,11 @@ import { displayPhone, displaySite, sourceLabel } from "@/sprintlead/format";
 import { useWorkspace } from "@/sprintlead/sprint-context";
 
 export function CompanySheet({ id }: { id: string }) {
-  const { runs } = useWorkspace();
-  const opportunity = Object.values(runs)
-    .flatMap((run) => run.opportunities)
-    .find((item) => item.company.id === id);
+  const { runs, activeMissionId } = useWorkspace();
+  const activeRun = activeMissionId ? runs[activeMissionId] : undefined;
+  const opportunity =
+    activeRun?.opportunities.find((item) => item.company.id === id) ??
+    Object.values(runs).flatMap((run) => run.opportunities).find((item) => item.company.id === id);
 
   if (!opportunity) {
     return (
@@ -56,7 +57,13 @@ export function CompanySheet({ id }: { id: string }) {
         <Fact label="Téléphone" value={displayPhone(company.phone)} />
         <Fact
           label="Site"
-          value={company.website ? displaySite(company.website) : "Aucun site trouvé"}
+          value={
+            company.website
+              ? displaySite(company.website)
+              : company.osmMatched
+                ? "Aucun site renseigné sur la fiche OpenStreetMap correspondante"
+                : "Site non vérifié"
+          }
         />
       </dl>
       {company.website ? (

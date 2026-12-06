@@ -6,7 +6,7 @@ import type { LegalUnit, OsmHit, SiteHit } from "./http.server";
 import { proposeText } from "./models.server";
 import { mergeRadar, nextRunIso } from "./monitoring/radar.scheduler";
 import { rankOpportunities } from "./pipeline/03_scoring/priority_ranker";
-import type { CompanyRecord, Mission, MissionRun, SaleKit, ScoredOpportunity } from "./types";
+import type { CompanyRecord, Mission, MissionRun, RadarHit, SaleKit, ScoredOpportunity } from "./types";
 
 const EMPTY_OSM: OsmHit = { matched: false, phone: null, website: null, openingHours: null, hoursStale: false };
 const EMPTY_SITE: SiteHit = {
@@ -40,25 +40,18 @@ export async function executeMission(mission: Mission, now: string): Promise<{ r
 export async function rereadMission(mission: Mission, previous: MissionRun, now: string): Promise<MissionRun> {
   const playbook = getPlaybook(mission.playbookId);
   const zone = previous.zone;
-  let freshUnits: LegalUnit[] = [];
-  try {
-    freshUnits = await searchRegistry(zone, playbook, mission.target);
-  } catch {
-    freshUnits = [];
-  }
+  const freshUnits = await searchRegistry(zone, playbook, mission.target);
   const known = new Set(previous.opportunities.map((item) => item.company.siren));
   const legals = await Promise.all(
-    previous.opportunities.map(async (current) => {
-      try {
-        return await lookupSiren(current.company.siren, zone);
-      } catch {
-        return null;
-      }
-    }),
+    previous.opportunities.map((current) => lookupSiren(current.company.siren, zone)),
   );
   const sites = await mapPool(previous.opportunities, 3, (current) =>
     current.company.website ? readSite(current.company.website) : Promise.resolve(EMPTY_SITE),
   );
+  const registryUnconfirmed = legals.filter((legal) => legal == null).length;
+  const sitesUnreadable = sites.filter((site, index) =>
+    Boolean(previous.opportunities[index]?.company.website) && !site?.checked,
+  ).length;
   const refreshed = previous.opportunities.map((current, index) => {
     const legal = legals[index];
     const trade = legal ? tradeFor(legal, playbook.id, playbook.trades[0] ?? current.company.trade) : current.company.trade;
@@ -68,7 +61,39 @@ export async function rereadMission(mission: Mission, previous: MissionRun, now:
   });
   const newcomers = freshUnits.filter((unit) => !known.has(unit.siren)).slice(0, 2);
   const extra = await enrichAll(newcomers, mission, zone.cityLabel, now, true);
-  return mergeRadar(previous, [...refreshed, ...extra.opportunities], mission, now);
+  const merged = mergeRadar(previous, [...refreshed, ...extra.opportunities], mission, now);
+  const warnings: string[] = [];
+  if (registryUnconfirmed > 0) {
+    warnings.push(`${registryUnconfirmed} fiche(s) n'ont pas été retrouvées dans le registre ; leur statut reste à confirmer.`);
+  }
+  if (sitesUnreadable > 0) {
+    warnings.push(`${sitesUnreadable} site(s) n'ont pas pu être relus ; les observations précédentes sont conservées.`);
+  }
+  if (warnings.length === 0) return merged;
+
+  const warningHit: RadarHit = {
+    id: `${mission.id}:recheck:${now}`,
+    missionId: mission.id,
+    companyId: "registre",
+    companyName: "Contrôle incomplet",
+    message: warnings.join(" "),
+    at: now,
+  };
+  const radarHits = merged.radarHits.filter(
+    (hit) => !(hit.companyId === "registre" && hit.message === "Les entreprises suivies ont été relues. Rien n'a changé."),
+  );
+  return {
+    ...merged,
+    radarHits: [warningHit, ...radarHits].slice(0, 30),
+    events: [
+      ...merged.events.filter((event) => event.step !== 6),
+      {
+        step: 6,
+        title: "Relecture partielle",
+        detail: `${warnings.join(" ")} Les données précédentes ont été conservées. Rien n'est envoyé.`,
+      },
+    ],
+  };
 }
 
 export async function prepareChosen(
@@ -114,7 +139,9 @@ export function saleKit(company: CompanyRecord, mission: Mission, now: string, m
     : "Le lien carte ouvre une recherche Google Maps. Ce n'est pas une fiche Google vérifiée.";
   const site = websiteFound
     ? `Un site public a été trouvé : ${company.website}.`
-    : "Aucun site public n'a été trouvé.";
+    : mapMatched
+      ? "La fiche OpenStreetMap correspondante ne renseigne aucun site public."
+      : "Aucun rapprochement OpenStreetMap confirmé : la présence d'un site reste inconnue.";
   const form =
     company.siteChecked && company.hasContactForm === false
       ? " La page lue n'a pas de formulaire."

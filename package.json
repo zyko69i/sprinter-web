@@ -16,10 +16,11 @@
     "preview:stop": "node scripts/preview.mjs stop",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts",
+    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/sprintlead/pipeline/02_enrichment/signal_extractor.test.ts src/sprintlead/engines/twin.engine.test.ts src/sprintlead/pipeline/04_generation/draft_email.ai.test.ts src/sprintlead/agency-agents.test.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "start": "node .output/server/index.mjs"
+    "start": "node .output/server/index.mjs",
+    "test:app": "node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/sprintlead/pipeline/02_enrichment/signal_extractor.test.ts src/sprintlead/engines/twin.engine.test.ts src/sprintlead/pipeline/04_generation/draft_email.ai.test.ts src/sprintlead/agency-agents.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",
@@ -48,9 +49,9 @@
     "@tailwindcss/vite": "^4.3.0",
     "@tanstack/react-query": "^5.101.0",
     "@tanstack/react-router": "^1.170.0",
-    "@tanstack/react-start": "^1.168.60",
+    "@tanstack/react-start": "^1.170.0",
     "@tanstack/react-table": "^8.21.0",
-    "@tanstack/router-plugin": "^1.168.0",
+    "@tanstack/router-plugin": "^1.170.0",
     "@vitejs/plugin-react": "^5.2.0",
     "better-auth": "~1.6.30",
     "class-variance-authority": "^0.7.1",
@@ -96,7 +97,7 @@
     "typescript-eslint": "^8.56.1"
   },
   "version": "0.1.0",
-  "description": "Sprintlead \u2014 recherche, scoring, chantier et approches. Rien n'est envoy\u00e9 sans validation.",
+  "description": "Sprintlead — recherche, scoring, chantier et approches. Rien n'est envoyé sans validation.",
   "engines": {
     "node": ">=22"
   }

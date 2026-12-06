@@ -7,11 +7,11 @@ Le dépôt s'appelle `sprinter-web`. Le produit s'appelle Sprintlead.
 ## Chaîne
 
 1. **Mission** — cible, ville, offre, playbook (30), fréquence radar. Ce contexte est passé partout.
-2. **Extraction** — `agent.engine` interroge Google Places, SIRENE et les sites officiels. `collector` fusionne une fiche par SIREN.
+2. **Extraction** — `http.server` interroge le service public de recherche des entreprises (données SIRENE) et la Base Adresse Nationale. Après sélection, OpenStreetMap/Nominatim sert au rapprochement du lieu et du site publié. Le HTML du site officiel est ensuite lu. Aucun connecteur Google Places n'est actuellement branché.
 3. **Signaux** — `signal_extractor` date et source chaque besoin. `confidence_scorer` ajuste la confiance selon la source. Ce n'est pas le score /100.
 4. **Priorisation & Twin** — le playbook sectoriel note l'opportunité. Twin compare la fiche à un profil de client idéal. Le match secteur seul est affiché à côté, pour montrer qu'un bon code NAF ne suffit pas.
-5. **Approches** — email, WhatsApp, trame d'appel. `approval.gate` bloque l'export tant qu'un humain n'a pas validé. `sent` reste `false`.
-6. **Radar** — `radar.scheduler` relit les fiches suivies et peut renforcer un pic d'avis. Toujours aucun envoi.
+5. **Approches** — email, WhatsApp et trame d'appel sont des modèles déterministes construits à partir des faits disponibles. Grok peut les réécrire sur demande. `approval.gate` bloque l'export tant qu'un humain n'a pas validé. `sent` reste `false`.
+6. **Radar** — la relecture est déclenchée manuellement depuis l'écran. `nextRunAt` calcule et affiche une échéance, mais aucun déclencheur planifié automatique n'est encore branché. Toujours aucun envoi.
 
 ## Arborescence
 
@@ -54,14 +54,42 @@ L'application écoute sur [http://localhost:5173](http://localhost:5173).
 | `npm run build` | Build de production |
 | `npm run preview` | Sert le build |
 | `npm run typecheck` | Vérifie TypeScript |
+| `npm run test:app` | Tests applicatifs |
+| `npm run lint` | Analyse statique ESLint |
 
 Le paquet npm s'appelle `sprinter-web`. Le produit s'appelle Sprintlead.
 
-Les sources Places, SIRENE et sites lisent un registre local d'entreprises fictives. Les fonctions ont déjà la forme des connecteurs.
+## Persistance et déploiement
+
+Pour conserver les données entre les redémarrages d'un serveur déployé, configurez `DATABASE_URL` vers une base PostgreSQL persistante. Sans cette variable, l'application utilise PGlite en mémoire : les données disparaissent au redémarrage du processus. Ne déployez pas une instance de production sans base persistante configurée.
+
+Le parcours Mission utilise le service public `recherche-entreprises.api.gouv.fr` (données SIRENE) et la Base Adresse Nationale. Son premier passage ne vérifie pas encore les sites : le rapprochement OpenStreetMap/Nominatim et la lecture du site interviennent après sélection. Le parcours historique « Chantier » effectue son propre rapprochement OpenStreetMap. Google Places n'est pas branché : les notes, volumes d'avis, variations d'avis et taux de réponse ne sont donc pas mesurés par cette version. Une présence inconnue ne doit jamais être interprétée comme une absence.
 
 
 ## Ce que ça ne fait pas
 
 - Pas d'envoi d'email, de WhatsApp ou d'appel.
-- Pas d'écriture dans HubSpot ou Salesforce : l'export est un JSON, et seulement après validation.
+- Pas d'écriture directe dans HubSpot ou Salesforce : l'export est un JSON, et seulement après validation.
+- Pas d'équipe de bots spécialistes autonome : la discussion directe expose Agnès et NVIDIA. OpenClaw peut être configuré et un endpoint reçoit des rapports externes, mais il n'y a pas encore d'orchestrateur qui crée, répartit et supervise des agents.
+- Pas de relecture radar automatique : le bouton lance chaque passage manuellement.
+- Pas de Google Places ni de mesure des avis clients dans cette version.
 - Les 30 playbooks partagent une grille de signaux. La thèse et le profil Twin changent selon le métier.
+
+
+## Équipe d'agents et OpenClaw
+
+Le modèle cible est une équipe de spécialistes pilotée par OpenClaw :
+
+- **OpenClaw** coordonne les missions et les délégations.
+- **Prospection** recherche les entreprises cibles.
+- **Qualification** évalue leur adéquation avec la mission.
+- **Enrichissement** complète les fiches à partir de preuves publiques.
+- **Approche commerciale** prépare des brouillons sans les envoyer.
+- **Radar** repère les changements et opportunités.
+- **Contrôle qualité** vérifie les sources, doublons et incohérences.
+
+SprintLead centralise les rapports, les sources et l'historique dans la page **Apports**. Les spécialistes sont définis dans `src/sprintlead/agency-agents.ts`. Un agent n'est jamais affiché comme opérationnel sur la seule base de son nom : un rapport reçu confirme uniquement qu'il a contribué.
+
+Le contrat d'échange et les limites techniques sont documentés dans [docs/openclaw-agent-contract.md](docs/openclaw-agent-contract.md). À ce stade, l'API `/api/agency/intake` sait recevoir les rapports externes ; le dispatch des tâches vers OpenClaw et son aller-retour asynchrone restent à connecter et à tester réellement. La connexion OpenClaw enregistrée vérifie actuellement l'accès à la passerelle, elle ne prouve pas qu'une équipe de spécialistes a exécuté une mission.
+
+La CI est volontairement en lecture seule : elle installe, construit et teste le projet, sans pousser de commit ni modifier la branche.

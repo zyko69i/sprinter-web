@@ -15,10 +15,10 @@ export function RadarPage() {
       <PageIntro
         kicker="Suivi"
         title="Relire plus tard."
-        lede="Ce n'est pas la première étape. Quand une mission existe déjà, vous pouvez relire le registre et les sites. Personne n'est contacté."
+        lede="La fréquence est une échéance indicative. Le bouton lance la relecture à la demande : aucun passage automatique n'est exécuté pour l'instant. Personne n'est contacté."
         action={
           activeRun ? (
-            <Button onClick={() => activeMissionId && void radar(activeMissionId)} disabled={running}>
+            <Button onClick={() => activeMissionId && void radar(activeMissionId).catch(() => undefined)} disabled={running}>
               {running ? "Relecture…" : "Relancer la recherche"}
             </Button>
           ) : (
@@ -47,8 +47,9 @@ export function RadarPage() {
                 <h2 className="text-xl text-ink">{mission.name}</h2>
                 <p className="mt-1 text-sm text-muted">
                   {active ? "En cours · " : ""}
-                  {mission.frequency === "daily" ? "chaque jour" : "chaque semaine"}
-                  {mission.nextRunAt ? ` · prochain passage le ${formatWhen(mission.nextRunAt)}` : ""}
+                  {mission.frequency === "daily" ? "fréquence souhaitée : chaque jour" : "fréquence souhaitée : chaque semaine"}
+                  {mission.nextRunAt ? ` · échéance indicative : ${formatWhen(mission.nextRunAt)}` : ""}
+                  {active ? " · relance manuelle" : ""}
                 </p>
               </div>
               {!active ? (
