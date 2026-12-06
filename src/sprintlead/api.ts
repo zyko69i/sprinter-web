@@ -210,6 +210,16 @@ export const sendChat = createServerFn({ method: "POST" })
     return write(data.brain, data.text);
   });
 
+export const phraseQuestion = createServerFn({ method: "POST" })
+  .validator((input: { step: string; known: string }) => {
+    const step = input?.step === "trade" || input?.step === "city" ? input.step : "offer";
+    return { step, known: input?.known ?? "" };
+  })
+  .handler(async ({ data }) => {
+    const { phraseQuestion: ask } = await import("./chantier.server");
+    return ask(data.step as "offer" | "trade" | "city", data.known);
+  });
+
 export const latestChantier = createServerFn({ method: "GET" }).handler(async () => {
   const { latestChantier: read } = await import("./chantier.server");
   return read();

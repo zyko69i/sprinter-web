@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav
           aria-label="Sections"
-          className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:px-3 md:pb-4"
+          className="flex flex-wrap gap-1 px-3 pb-3 md:flex-col md:px-3 md:pb-4"
         >
           {NAV.map((item) => {
             const Icon = item.icon;

@@ -28,8 +28,10 @@ export function MissionsPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8 md:py-14">
-      <KeyBox />
       <Chantier />
+      <div className="mt-16">
+        <KeyBox />
+      </div>
       <div className="mt-12">
       {!loading && !mission ? <Start /> : null}
       {mission ? (

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PageIntro } from "@/components/ui";
 import { listAgencyReports } from "@/sprintlead/api";
@@ -30,11 +31,14 @@ export function ApportsPage() {
       <PageIntro
         kicker="Bots"
         title="Ce qu'ils ont envoyé."
-        lede="Votre ordinateur pousse les fiches ici. Rien n'est transmis aux entreprises, et une fiche sans source ou sans date est refusée."
+        lede="Le travail commence sur l'accueil. L'IA pose les questions, puis les ouvriers déposent leurs retours."
       />
       {armed === false ? (
-        <p className="mt-6 text-sm text-copper">
-          La réception est fermée. Ajoutez le secret AGENCY_INTAKE_SECRET sur l'hébergement, puis republiez. Il n'est pas affiché ici.
+        <p className="mt-6 text-sm text-ink">
+          <Link to="/" className="underline underline-offset-4">
+            Retour à l'accueil
+          </Link>
+          . C'est là que les questions et les vignettes se trouvent.
         </p>
       ) : null}
       {armed === true ? (

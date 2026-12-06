@@ -139,6 +139,24 @@ async function notices(place: Place): Promise<string> {
   return lines.join("\n");
 }
 
+const BRIEF =
+  "Tu es le cerveau de Sprintlead. Tu parles français, en phrases courtes. Tu n'inventes ni entreprise, ni site, ni chiffre. Les ouvriers lisent seulement le registre SIRENE, la Base Adresse Nationale, OpenStreetMap et le BODACC. Ils ne gardent que le métier demandé, dans la ville, sans site public déjà trouvé. Chaque fait doit rester attaché à sa source. Tu ne dis pas qu'un message a été envoyé.";
+
+const QUESTIONS = {
+  offer: "Qu'est-ce que vous vendez ?",
+  trade: "Pour quel métier ? Un seul, dans la liste.",
+  city: "Dans quelle ville ?",
+} as const;
+
+export async function phraseQuestion(step: keyof typeof QUESTIONS, known: string): Promise<string> {
+  const ask = QUESTIONS[step];
+  const order = `Déjà connu : ${known || "rien"}. Pose seulement cette question, sans ajouter d'entreprise : ${ask}`;
+  const spoken = (await askBrain("agnes", BRIEF, order)) ?? (await askBrain("nvidia", BRIEF, order));
+  const clean = spoken?.replace(/\s+/g, " ").trim() ?? "";
+  if (!clean || clean.length > 240) return ask;
+  return clean;
+}
+
 function dated() {
   return new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 }
@@ -182,7 +200,7 @@ export async function runChantier(input: { trade: string; city: string; offer: s
     `Retirées, un site existe déjà :\n${crossed.removed}`,
     `Annonces :\n${announced}`,
   ].join("\n\n");
-  const brainOrder = "Tu composes en français, en phrases courtes et calmes. Tu n'utilises que les notes. Tu n'inventes ni entreprise, ni site, ni chiffre. Tu ne dis pas qu'un message a été envoyé.";
+  const brainOrder = BRIEF;
   const [agnes, nvidia] = await Promise.all([
     askBrain("agnes", `${brainOrder} Tu rappelles la demande, puis tu cites au plus trois entreprises avec leur SIRET, telles quelles.`, notes),
     askBrain("nvidia", `${brainOrder} Tu dis ce que les sources officielles contiennent, et ce qu'elles ne contiennent pas.`, notes),
