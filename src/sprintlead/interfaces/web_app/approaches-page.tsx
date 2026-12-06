@@ -210,7 +210,7 @@ function DraftEditor({
           Refuser
         </Button>
         <Button variant="ghost" disabled={rewriting} onClick={onRewrite}>
-          {rewriting ? "Réécriture…" : "Réécrire"}
+          {rewriting ? "Réécriture…" : "Réécrire avec Grok"}
         </Button>
       </div>
     </section>

@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui";
-import { findMachines, listModels, refreshModels, removeModel, saveModel } from "@/sprintlead/api";
+import { chooseModel, findMachines, listModels, refreshModels, removeModel, saveModel } from "@/sprintlead/api";
 
 const NAMES = [
   { id: "agnes", label: "Agnès" },
   { id: "nvidia", label: "NVIDIA" },
+  { id: "xai", label: "Grok (xAI)" },
+  { id: "openai", label: "OpenAI" },
   { id: "openclaw", label: "OpenClaw" },
   { id: "tailscale", label: "Tailscale" },
 ] as const;
@@ -16,6 +18,7 @@ type Row = {
   label: string;
   model: string;
   hint: string;
+  isDefault: boolean;
   status: "active" | "inactive";
   greeting: string | null;
 };
@@ -71,6 +74,15 @@ export function KeyBox() {
     };
   }, []);
 
+  async function useAsDefault(id: string) {
+    setError("");
+    try {
+      setRows(await chooseModel({ data: { id } }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Impossible de changer le modèle par défaut.");
+    }
+  }
+
   async function onSave(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -95,7 +107,7 @@ export function KeyBox() {
       <p className="text-sm text-muted">Pour commencer</p>
       <h2 className="mt-2 font-display text-3xl text-ink">Collez une clé.</h2>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-        Choisissez le nom, puis collez la clé. Agnès et NVIDIA répondent ici. OpenClaw reste sur votre ordinateur : il faut son adresse Tailscale. Sans clé, la recherche fonctionne quand même.
+        Choisissez le fournisseur, puis collez la clé. Agnès, NVIDIA, Grok et OpenAI peuvent préparer les textes. La discussion directe est disponible pour Agnès et NVIDIA. OpenClaw reste sur votre ordinateur : il faut son adresse Tailscale.
       </p>
       <p className="mt-4 flex items-center gap-2 text-sm text-ink">
         <Light on={!checking && active} />
@@ -184,17 +196,30 @@ export function KeyBox() {
               <div className="min-w-0 flex-1">
                 <p className="text-base text-ink">{row.label}</p>
                 <p className="text-sm text-muted">{row.status === "active" ? "Activée" : "Pas activée"} · {row.hint}</p>
+                <p className="text-xs text-muted">{row.model}</p>
+                {row.isDefault ? <p className="text-xs font-medium text-ink">Modèle par défaut</p> : null}
                 {row.status === "active" && row.greeting ? (
                   <p className="mt-1 text-base text-ink">« {row.greeting} »</p>
                 ) : null}
               </div>
-              <button
-                type="button"
-                className="shrink-0 text-sm text-ink underline underline-offset-4"
-                onClick={() => void removeModel({ data: { id: row.id } }).then(setRows)}
-              >
-                Retirer
-              </button>
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                {row.status === "active" && !row.isDefault ? (
+                  <button type="button" className="text-sm text-ink underline underline-offset-4" onClick={() => void useAsDefault(row.id)}>
+                    Utiliser
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="text-sm text-ink underline underline-offset-4"
+                  onClick={() =>
+                    void removeModel({ data: { id: row.id } })
+                      .then(setRows)
+                      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Suppression impossible."))
+                  }
+                >
+                  Retirer
+                </button>
+              </div>
             </li>
           ))}
         </ul>

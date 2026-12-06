@@ -18,6 +18,8 @@ const PRESETS = {
 const NAMES = {
   agnes: "Agnès",
   nvidia: "NVIDIA",
+  xai: "Grok (xAI)",
+  openai: "OpenAI",
   openclaw: "OpenClaw",
   tailscale: "Tailscale",
 } as const;
@@ -384,7 +386,7 @@ export async function refreshModels(): Promise<StoredModel[]> {
 export async function setDefaultModel(id: string): Promise<void> {
   if (!/^md_[a-z0-9]+$/i.test(id)) throw new Error("Modèle inconnu.");
   const sql = await getSql();
-  const found = await sql<{ id: string }>`select id from sprint_models where id = ${id}`;
+  const found = await sql<{ id: string }>`select id from sprint_models where id = ${id} and status = 'active'`;
   if (found.length === 0) throw new Error("Modèle inconnu.");
   await sql`update sprint_models set is_default = false`;
   await sql`update sprint_models set is_default = true where id = ${id}`;
@@ -433,12 +435,37 @@ export async function askBrain(provider: "agnes" | "nvidia", system: string, use
   }
 }
 
-export async function proposeText(facts: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+export async function proposeText(
+  facts: string,
+  provider?: keyof typeof PRESETS,
+): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
   const sql = await getSql();
-  const rows = await sql<{ base_url: string; model: string; secret: string }>`
-    select base_url, model, secret from sprint_models where is_default = true limit 1`;
-  const chosen = rows[0];
-  if (!chosen) return { ok: false, error: "Ajoutez un modèle pour proposer le texte." };
+  let rows: { base_url: string; model: string; secret: string }[];
+  if (provider) {
+    rows = await sql<{ base_url: string; model: string; secret: string }>`
+      select base_url, model, secret from sprint_models
+      where provider = ${provider} and status = 'active'
+      order by created_at desc limit 1`;
+  } else {
+    rows = await sql<{ base_url: string; model: string; secret: string }>`
+      select base_url, model, secret from sprint_models
+      where is_default = true and status = 'active' limit 1`;
+  }
+  let chosen = rows[0];
+  if (!chosen && !provider) {
+    const fallback = await sql<{ base_url: string; model: string; secret: string }>`
+      select base_url, model, secret from sprint_models
+      where status = 'active' order by created_at desc limit 1`;
+    chosen = fallback[0];
+  }
+  if (!chosen) {
+    return {
+      ok: false,
+      error: provider === "xai"
+        ? "Ajoutez et activez une clé Grok (xAI) pour cette réécriture."
+        : "Ajoutez ou activez un modèle pour proposer le texte.",
+    };
+  }
   let response: Response;
   try {
     response = await fetch(`${chosen.base_url}/chat/completions`, {
