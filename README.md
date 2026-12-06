@@ -10,7 +10,7 @@ Le dépôt s'appelle `sprinter-web`. Le produit s'appelle Sprintlead.
 2. **Extraction** — `http.server` interroge le service public de recherche des entreprises (données SIRENE) et la Base Adresse Nationale. Après sélection, OpenStreetMap/Nominatim sert au rapprochement du lieu et du site publié. Le HTML du site officiel est ensuite lu. Aucun connecteur Google Places n'est actuellement branché.
 3. **Signaux** — `signal_extractor` date et source chaque besoin. `confidence_scorer` ajuste la confiance selon la source. Ce n'est pas le score /100.
 4. **Priorisation & Twin** — le playbook sectoriel note l'opportunité. Twin compare la fiche à un profil de client idéal. Le match secteur seul est affiché à côté, pour montrer qu'un bon code NAF ne suffit pas.
-5. **Approches** — email, WhatsApp, trame d'appel. `approval.gate` bloque l'export tant qu'un humain n'a pas validé. `sent` reste `false`.
+5. **Approches** — email, WhatsApp et trame d'appel sont des modèles déterministes construits à partir des faits disponibles. Grok peut les réécrire sur demande. `approval.gate` bloque l'export tant qu'un humain n'a pas validé. `sent` reste `false`.
 6. **Radar** — la relecture est déclenchée manuellement depuis l'écran. `nextRunAt` calcule et affiche une échéance, mais aucun déclencheur planifié automatique n'est encore branché. Toujours aucun envoi.
 
 ## Arborescence
@@ -69,7 +69,10 @@ Le parcours Mission utilise le service public `recherche-entreprises.api.gouv.fr
 ## Ce que ça ne fait pas
 
 - Pas d'envoi d'email, de WhatsApp ou d'appel.
-- Pas d'écriture dans HubSpot ou Salesforce : l'export est un JSON, et seulement après validation.
+- Pas d'écriture directe dans HubSpot ou Salesforce : l'export est un JSON, et seulement après validation.
+- Pas d'équipe de bots spécialistes autonome : la discussion directe expose Agnès et NVIDIA. OpenClaw peut être configuré et un endpoint reçoit des rapports externes, mais il n'y a pas encore d'orchestrateur qui crée, répartit et supervise des agents.
+- Pas de relecture radar automatique : le bouton lance chaque passage manuellement.
+- Pas de Google Places ni de mesure des avis clients dans cette version.
 - Les 30 playbooks partagent une grille de signaux. La thèse et le profil Twin changent selon le métier.
 
 
