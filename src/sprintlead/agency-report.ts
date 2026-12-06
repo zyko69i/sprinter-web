@@ -1,3 +1,5 @@
+import { findAgencyAgent } from "./agency-agents.ts";
+
 export const AGENCY_KINDS = ["market", "prospect", "audit", "product", "offer", "alert", "technical"] as const;
 
 export type AgencyKind = (typeof AGENCY_KINDS)[number];
@@ -112,6 +114,7 @@ export function parseAgencyReport(input: unknown, id: string): Omit<AgencyReport
   });
   const agentId = clean(record.agentId, 40, "L'agent");
   if (!/^[a-z0-9][a-z0-9_-]*$/i.test(agentId)) throw new Error("Nom d'agent invalide.");
+  if (!findAgencyAgent(agentId)) throw new Error("Agent non reconnu dans le registre des spécialistes.");
   return {
     id,
     agentId,

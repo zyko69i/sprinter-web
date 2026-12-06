@@ -154,7 +154,11 @@ async function verifyOpenClaw(origin: string, secret: string): Promise<{ model: 
   if (listed.status === 404) throw new Error("Le chat OpenClaw n'est pas activé sur la passerelle.");
   if (!listed.ok) throw new Error("OpenClaw n'a pas répondu.");
   const body = (await listed.json()) as { data?: { id?: string }[] };
-  const model = body.data?.map((item) => item.id).find((id): id is string => Boolean(id)) ?? "openclaw/default";
+  const available = body.data?.map((item) => item.id).filter((id): id is string => Boolean(id)) ?? [];
+  const model =
+    available.find((id) => id === "openclaw/default") ??
+    available.find((id) => id.startsWith("openclaw/")) ??
+    "openclaw/default";
   let response: Response;
   try {
     response = await fetch(`${origin}/v1/chat/completions`, {

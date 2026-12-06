@@ -28,16 +28,23 @@ export function ApproachesPage() {
 
   async function exportRecord(item: ScoredOpportunity) {
     if (!mission) return;
-    const result = await exportCrmRecord({ data: { missionId: mission.id, companyId: item.company.id } });
-    setNotice(result.reason);
-    if (!result.ok) return;
-    const blob = new Blob([JSON.stringify(result.record, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `sprintlead-${item.company.siren}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    setNotice("");
+    try {
+      const result = await exportCrmRecord({ data: { missionId: mission.id, companyId: item.company.id } });
+      setNotice(result.reason);
+      if (!result.ok) return;
+      const blob = new Blob([JSON.stringify(result.record, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `sprintlead-${item.company.siren}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Export impossible.");
+    }
   }
 
   async function rewrite(item: ScoredOpportunity, channel: DraftChannel) {

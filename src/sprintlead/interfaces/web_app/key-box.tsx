@@ -147,9 +147,13 @@ export function KeyBox() {
               <li>Sur l'ordinateur, Tailscale est déjà ouvert.</li>
               <li>Dans le terminal : openclaw config set gateway.bind loopback</li>
               <li>Puis : openclaw config set gateway.tailscale.mode serve</li>
+              <li>Activez l'API utilisée par SprintLead : openclaw config set gateway.http.endpoints.chatCompletions.enabled true</li>
               <li>Puis : openclaw gateway restart</li>
               <li>Collez le jeton de la passerelle. Tailscale ne le connaît pas.</li>
             </ol>
+            <p className="text-xs leading-relaxed text-copper">
+              Attention : ce jeton donne un accès opérateur complet à la passerelle OpenClaw. Ne le partagez pas et ne l'utilisez pas dans un navigateur ou une application publique.
+            </p>
             {machines.length > 1 ? (
               <select
                 value={address}

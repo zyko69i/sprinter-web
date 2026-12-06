@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { PageIntro } from "@/components/ui";
+import { Button, PageIntro } from "@/components/ui";
 import { listAgencyReports } from "@/sprintlead/api";
 import { AGENCY_AGENTS, findAgencyAgent, reportsForAgent } from "@/sprintlead/agency-agents";
 import { agencyKindLabel, type AgencyReport } from "@/sprintlead/agency-report";
@@ -10,6 +10,21 @@ export function ApportsPage() {
   const [armed, setArmed] = useState<boolean | null>(null);
   const [reports, setReports] = useState<AgencyReport[]>([]);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function refreshReports() {
+    setRefreshing(true);
+    setError("");
+    try {
+      const result = await listAgencyReports();
+      setArmed(result.armed);
+      setReports(result.reports);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Actualisation impossible.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -33,6 +48,7 @@ export function ApportsPage() {
         kicker="Équipe IA · OpenClaw"
         title="Les spécialistes et leurs rapports."
         lede="Les rôles spécialisés sont présentés ici. OpenClaw peut être connecté séparément et les agents externes peuvent déposer leurs rapports ; SprintLead ne les crée ni ne les lance automatiquement. Un agent n'est considéré comme ayant contribué qu'après réception d'un rapport."
+        action={<Button onClick={() => void refreshReports()} disabled={refreshing}>{refreshing ? "Actualisation…" : "Actualiser"}</Button>}
       />
 
       <section className="mt-8">
@@ -99,7 +115,7 @@ export function ApportsPage() {
                 <li key={report.id} className="py-4">
                   <p className="text-sm text-muted">
                     {agent?.name ?? report.agentId} · {agencyKindLabel(report.kind)}
-                    {report.status === "hypothesis" ? <span className="text-copper"> · hypothèse</span> : ""}
+                    {report.status === "hypothesis" ? <span className="text-copper"> · hypothèse</span> : " · vérifié"}
                     {source ? ` · ${host} · ${formatWhen(source.checkedAt)}` : ""}
                   </p>
                   <h3 className="mt-1 text-xl text-ink">{report.title}</h3>
@@ -111,10 +127,10 @@ export function ApportsPage() {
                       {report.company.siren ? ` · ${report.company.siren}` : ""}
                     </p>
                   ) : null}
-                  {report.sources.length > 1 ? (
+                  {report.sources.length > 0 ? (
                     <ul className="mt-2 space-y-1">
                       {report.sources.map((item) => (
-                        <li key={item.url} className="text-xs text-muted">
+                        <li key={`${item.url}-${item.checkedAt}`} className="text-xs text-muted">
                           <a href={item.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
                             {item.url}
                           </a>

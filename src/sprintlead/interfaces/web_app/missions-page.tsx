@@ -1,6 +1,6 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Chantier } from "@/sprintlead/interfaces/web_app/chantier";
-import { KeyBox } from "@/sprintlead/interfaces/web_app/key-box";
 import { approvalKey } from "@/sprintlead/format";
 import { useSprint, useWorkspace } from "@/sprintlead/sprint-context";
 import type { ApprovalStatus, Mission, MissionRun } from "@/sprintlead/types";
@@ -21,6 +21,7 @@ const PATH = [
 ];
 
 export function MissionsPage() {
+  const [showLegacy, setShowLegacy] = useState(false);
   const { activate, loading, error } = useSprint();
   const { missions, runs, activeMissionId, approvals } = useWorkspace();
   const mission = missions.find((item) => item.id === activeMissionId) ?? missions[0];
@@ -28,10 +29,19 @@ export function MissionsPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8 md:py-14">
-      <Chantier />
-      <div className="mt-16">
-        <KeyBox />
-      </div>
+      <details
+        className="mb-12 rounded-2xl border border-line bg-surface"
+        onToggle={(event) => setShowLegacy(event.currentTarget.open)}
+      >
+        <summary className="cursor-pointer px-4 py-4 text-sm font-medium text-ink">
+          Atelier de prospection · mode avancé
+        </summary>
+        {showLegacy ? (
+          <div className="border-t border-line p-4">
+            <Chantier />
+          </div>
+        ) : null}
+      </details>
       <div className="mt-12">
       {!loading && !mission ? <Start /> : null}
       {mission ? (
@@ -90,12 +100,17 @@ function Start() {
       <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
         Indiquez qui vous cherchez et ce que vous proposez. Sprintlead trouve les entreprises et prépare les messages. Vous décidez de la suite.
       </p>
-      <Link
-        to="/mission/new"
-        className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-5 text-sm font-medium text-paper"
-      >
-        Créer une mission
-      </Link>
+      <div className="mt-6 flex flex-wrap items-center gap-4">
+        <Link
+          to="/mission/new"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-5 text-sm font-medium text-paper"
+        >
+          Créer une mission
+        </Link>
+        <Link to="/modeles" className="text-sm text-ink underline underline-offset-4">
+          Configurer les modèles IA
+        </Link>
+      </div>
       <ol className="mt-12 divide-y divide-line border-y border-line">
         {PATH.map((step, index) => (
           <li key={step.title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-4">
@@ -158,7 +173,7 @@ function Continue({
 
       {pending > 0 ? (
         <p className="mt-4 text-sm text-copper">
-          {pending === 1 ? "Un message attend votre validation." : `${pending} messages attendent votre validation.`}{" "}
+          {pending === 1 ? "Un email attend votre validation." : `${pending} emails attendent votre validation.`}{" "}
           <Link to="/approaches" className="underline underline-offset-4">
             Les relire
           </Link>
@@ -171,6 +186,9 @@ function Continue({
           </Link>
         </p>
       ) : null}
+      <p className="mt-5 text-sm text-muted">
+        <Link to="/modeles" className="text-ink underline underline-offset-4">Configurer les modèles IA</Link>
+      </p>
     </>
   );
 }
