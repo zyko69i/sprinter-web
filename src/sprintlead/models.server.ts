@@ -4,7 +4,7 @@ const PRESETS = {
   agnes: {
     label: "Agnès",
     baseUrl: "https://apihub.agnes-ai.com/v1",
-    models: ["agnes-2.5-flash", "agnes-2.0-flash", "agnes-1.5-flash"],
+    models: ["agnes-3.0-flash"],
   },
   nvidia: {
     label: "NVIDIA",
@@ -186,7 +186,7 @@ async function verifyOpenClaw(origin: string, secret: string): Promise<{ model: 
   return { model, greeting: READY };
 }
 
-async function ping(provider: keyof typeof PRESETS, model: string, secret: string): Promise<string | "denied" | null> {
+async function ping(provider: keyof typeof PRESETS, model: string, secret: string): Promise<Probe> {
   const nvidia = provider === "nvidia";
   try {
     const response = await fetch(`${PRESETS[provider].baseUrl}/chat/completions`, {
@@ -194,9 +194,9 @@ async function ping(provider: keyof typeof PRESETS, model: string, secret: strin
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
       body: JSON.stringify({
         model,
-        max_tokens: nvidia ? 128 : 40,
+        max_tokens: nvidia ? 256 : 80,
         temperature: 0,
-        ...(nvidia ? { reasoning_budget: 0, chat_template_kwargs: { enable_thinking: false, reasoning_budget: 0 } } : {}),
+        ...(nvidia ? { chat_template_kwargs: { enable_thinking: false } } : {}),
         messages: [
           {
             role: "system",
@@ -205,20 +205,59 @@ async function ping(provider: keyof typeof PRESETS, model: string, secret: strin
           { role: "user", content: "Dis ta phrase." },
         ],
       }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(nvidia ? 35000 : 20000),
     });
-    if (response.status === 401 || response.status === 403) return "denied";
-    if (!response.ok) return null;
+    if (response.status === 401 || response.status === 403) return { state: "denied" };
+    if (response.status === 404) return { state: "gone", model };
+    if (!response.ok) {
+      const detail = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 160);
+      return { state: "bad", detail: `${PRESETS[provider].label} a répondu HTTP ${response.status}${detail ? ` : ${detail}` : "."}` };
+    }
     const body = (await response.json()) as {
-      choices?: { message?: { content?: string; reasoning_content?: string } }[];
+      choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[];
     };
-    const message = body.choices?.[0]?.message;
-    const text = `${message?.content ?? ""} ${message?.reasoning_content ?? ""}`.replace(/\s+/g, " ").trim();
-    return saidReady(text) ? READY : null;
+    const text = visibleReply(body.choices?.[0]?.message);
+    if (!text) return { state: "bad", detail: `${model} a répondu vide.` };
+    return { state: "ok", greeting: greetingFrom(text) };
   } catch {
-    return null;
+    return { state: "bad", detail: `${PRESETS[provider].label} n'a pas répondu.` };
   }
 }
+
+function visibleReply(message: { content?: string | null; reasoning_content?: string | null } | undefined): string {
+  const content = (message?.content ?? "").replace(/\s+/g, " ").trim();
+  if (content) return content;
+  return (message?.reasoning_content ?? "").replace(/\s+/g, " ").trim();
+}
+
+function greetingFrom(text: string): string {
+  if (saidReady(text)) return READY;
+  const sentence = text.split(/(?<=[.!?])\s/)[0] ?? text;
+  return sentence.slice(0, 180);
+}
+
+function uniqueIds(ids: string[]): string[] {
+  return ids.filter((id, index, all) => id.length > 0 && all.indexOf(id) === index);
+}
+
+function candidatesFor(provider: keyof typeof PRESETS, ids: string[]): string[] {
+  const preset = [...PRESETS[provider].models];
+  if (provider === "agnes") {
+    const live = ids.filter((id) => /^agnes/i.test(id) && !/image|video|embed/i.test(id));
+    return uniqueIds(["agnes-3.0-flash", ...live, ...preset]).slice(0, 4);
+  }
+  if (provider === "nvidia") {
+    const live = ids.filter((id) => /^nvidia\/nemotron/i.test(id) && !/embed|reward|safety|parse/i.test(id));
+    return uniqueIds([...preset, ...live]).slice(0, 4);
+  }
+  return uniqueIds([...preset, ...ids]).slice(0, 3);
+}
+
+type Probe =
+  | { state: "ok"; greeting: string }
+  | { state: "denied" }
+  | { state: "gone"; model: string }
+  | { state: "bad"; detail: string };
 
 async function discover(
   secret: string,
@@ -229,37 +268,33 @@ async function discover(
   for (const provider of guessOrder(secret, label, only)) {
     const preset = PRESETS[provider];
     let ids: string[] = [];
-    if (provider !== "nvidia") {
-      try {
-        const response = await fetch(`${preset.baseUrl}/models`, {
-          headers: { Authorization: `Bearer ${secret}` },
-          signal: AbortSignal.timeout(12000),
-        });
-        if (response.status === 401 || response.status === 403) {
-          last = "Clé refusée.";
-          continue;
-        }
-        if (response.ok) {
-          const body = (await response.json()) as { data?: { id?: string }[] };
-          ids = (body.data ?? []).map((item) => item.id).filter((id): id is string => Boolean(id));
-        }
-      } catch {
-        last = "Pas de réponse.";
+    try {
+      const response = await fetch(`${preset.baseUrl}/models`, {
+        headers: { Authorization: `Bearer ${secret}` },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (response.status === 401 || response.status === 403) {
+        last = provider === "nvidia" ? "NVIDIA a refusé la clé." : "Clé refusée.";
+        continue;
       }
+      if (response.ok) {
+        const body = (await response.json()) as { data?: { id?: string }[] };
+        ids = (body.data ?? []).map((item) => item.id).filter((id): id is string => Boolean(id));
+      }
+    } catch {
+      last = "Pas de réponse.";
     }
-    const listed = ids.filter((id) => (provider === "agnes" ? /^agnes/i.test(id) && !/image|video/i.test(id) : true));
-    const candidates = [...preset.models, ...listed].filter((id, index, all) => all.indexOf(id) === index).slice(0, 3);
-    for (const model of candidates) {
-      const greeting = await ping(provider, model, secret);
-      if (greeting === "denied") {
+    for (const model of candidatesFor(provider, ids)) {
+      const probe = await ping(provider, model, secret);
+      if (probe.state === "denied") {
         last = provider === "nvidia" ? "NVIDIA a refusé la clé." : "Clé refusée.";
         break;
       }
-      if (greeting) {
+      if (probe.state === "ok") {
         const given = label.trim();
-        return { provider, baseUrl: preset.baseUrl, model, label: given || preset.label, greeting };
+        return { provider, baseUrl: preset.baseUrl, model, label: given || preset.label, greeting: probe.greeting };
       }
-      last = "L'agent n'a pas répondu en français.";
+      last = probe.state === "gone" ? `${model} n'est plus disponible.` : probe.detail;
     }
   }
   throw new Error(last);
@@ -367,9 +402,9 @@ export async function refreshModels(): Promise<StoredModel[]> {
         return;
       }
       const provider = row.provider as keyof typeof PRESETS;
-      const greeting = provider in PRESETS ? await ping(provider, row.model, row.secret) : null;
-      if (greeting && greeting !== "denied") {
-        await sql`update sprint_models set status = 'active', greeting = ${greeting} where id = ${row.id}`;
+      const probe = provider in PRESETS ? await ping(provider, row.model, row.secret) : ({ state: "bad", detail: "" } as const);
+      if (probe.state === "ok") {
+        await sql`update sprint_models set status = 'active', greeting = ${probe.greeting} where id = ${row.id}`;
         return;
       }
       try {
@@ -421,20 +456,17 @@ export async function askBrain(provider: "agnes" | "nvidia", system: string, use
     const response = await fetch(`${chosen.base_url}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${chosen.secret}` },
-      body: JSON.stringify({
-        model: chosen.model,
-        temperature: 0.2,
-        max_tokens: 500,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user.slice(0, 4000) },
-        ],
-      }),
-      signal: AbortSignal.timeout(20000),
+      body: JSON.stringify(chatBody(chosen.base_url, chosen.model, 0.2, 700, [
+        { role: "system", content: system },
+        { role: "user", content: user.slice(0, 4000) },
+      ])),
+      signal: AbortSignal.timeout(35000),
     });
     if (!response.ok) return null;
-    const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    const text = body.choices?.[0]?.message?.content?.replace(/\s+\n/g, "\n").trim();
+    const body = (await response.json()) as {
+      choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[];
+    };
+    const text = visibleReply(body.choices?.[0]?.message);
     return text ? text.slice(0, 1600) : null;
   } catch {
     return null;
@@ -477,23 +509,37 @@ export async function proposeText(
     response = await fetch(`${chosen.base_url}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${chosen.secret}` },
-      body: JSON.stringify({
-        model: chosen.model,
-        temperature: 0.3,
-        max_tokens: 420,
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: facts.slice(0, 4000) },
-        ],
-      }),
-      signal: AbortSignal.timeout(20000),
+      body: JSON.stringify(chatBody(chosen.base_url, chosen.model, 0.3, 700, [
+        { role: "system", content: SYSTEM },
+        { role: "user", content: facts.slice(0, 4000) },
+      ])),
+      signal: AbortSignal.timeout(35000),
     });
   } catch {
     return { ok: false, error: "Le modèle n'a pas répondu. Le texte d'origine est conservé." };
   }
   if (!response.ok) return { ok: false, error: `Le modèle a répondu ${response.status}. Le texte d'origine est conservé.` };
-  const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-  const text = body.choices?.[0]?.message?.content?.trim();
+  const body = (await response.json()) as {
+    choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[];
+  };
+  const text = visibleReply(body.choices?.[0]?.message);
   if (!text) return { ok: false, error: "Le modèle a renvoyé un texte vide." };
   return { ok: true, text: text.slice(0, 2000) };
+}
+
+function chatBody(
+  baseUrl: string,
+  model: string,
+  temperature: number,
+  maxTokens: number,
+  messages: { role: string; content: string }[],
+) {
+  const nvidia = baseUrl.includes("integrate.api.nvidia.com") || model.startsWith("nvidia/");
+  return {
+    model,
+    temperature,
+    max_tokens: maxTokens,
+    ...(nvidia ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+    messages,
+  };
 }
