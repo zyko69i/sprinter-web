@@ -104,8 +104,29 @@ function missionBrief(mission: Mission, run: MissionRun): string {
   });
 }
 
-function systemPrompt(): string {
+async function discoverConfiguredAgents(config: OpenClawConfig): Promise<string[]> {
+  const response = await fetch(`${config.base_url.replace(/\/$/, "")}/v1/models`, {
+    headers: { Authorization: `Bearer ${config.secret}` },
+    signal: AbortSignal.timeout(12_000),
+    redirect: "manual",
+  });
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("OpenClaw a refusé la clé pendant la découverte des bots.");
+  }
+  if (!response.ok) {
+    throw new Error(`Impossible de découvrir les bots OpenClaw (HTTP ${response.status}).`);
+  }
+  const body = await response.json() as { data?: { id?: string }[] };
+  const ids = (body.data ?? [])
+    .map((item) => item.id ?? "")
+    .filter((id) => id.startsWith("openclaw/") && id !== "openclaw/default")
+    .map((id) => id.slice("openclaw/".length));
+  return [...new Set(ids)].filter(Boolean);
+}
+
+function systemPrompt(availableAgentIds: string[]): string {
   return [
+    `Identifiants des agents actuellement exposés par la passerelle OpenClaw : ${availableAgentIds.join(", ")}.`,
     "Tu es OpenClaw, coordinateur de SprintLead. Utilise exclusivement les agents déjà configurés ; ne crée, installe ou configure jamais de nouvel agent.",
     "Commence par appeler agents_list pour découvrir les agentId existants et autorisés. N'invente aucun identifiant.",
     "Associe les six spécialités à six agents existants distincts en t'appuyant sur leurs identifiants et descriptions disponibles. Si une correspondance fiable manque, arrête-toi et explique le blocage : aucun nouvel agent et aucun rapport fictif.",
@@ -179,9 +200,14 @@ export async function dispatchMissionToOpenClaw(
     throw new Error("Aucune configuration OpenClaw active n'a été trouvée dans SprintLead. Ouvre la rubrique Clés et vérifie l'état de la connexion existante.");
   }
 
+  const availableAgentIds = await discoverConfiguredAgents(config);
+  if (availableAgentIds.length < 6) {
+    throw new Error(`OpenClaw expose seulement ${availableAgentIds.length} agent(s) configuré(s) hors agent par défaut. Six bots existants distincts sont nécessaires ; aucun agent n'a été créé.`);
+  }
+
   const brief = missionBrief(mission, run);
   const messages: Array<Record<string, unknown>> = [
-    { role: "system", content: systemPrompt() },
+    { role: "system", content: systemPrompt(availableAgentIds) },
     {
       role: "user",
       content: [
@@ -233,8 +259,11 @@ export async function dispatchMissionToOpenClaw(
     const sourceAgentIds = reports.map((report) =>
       report && typeof report === "object" ? String((report as { sourceAgentId?: unknown }).sourceAgentId ?? "") : "",
     );
-    if (sourceAgentIds.some((id) => !id) || new Set(sourceAgentIds).size !== 6) {
-      throw new Error("Les six rapports doivent provenir de six bots OpenClaw existants et distincts. Aucun rapport n'a été enregistré.");
+    if (
+      sourceAgentIds.some((id) => !id || !availableAgentIds.includes(id)) ||
+      new Set(sourceAgentIds).size !== 6
+    ) {
+      throw new Error("Les six rapports doivent provenir de six bots OpenClaw découverts sur la passerelle et distincts. Aucun rapport n'a été enregistré.");
     }
     const result = await saveAgencyReports(reports);
     saved += result.saved;
