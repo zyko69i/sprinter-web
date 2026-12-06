@@ -16,6 +16,7 @@ type Machine = { name: string; address: string };
 type Row = {
   id: string;
   label: string;
+  provider: string;
   model: string;
   hint: string;
   isDefault: boolean;
@@ -203,7 +204,7 @@ export function KeyBox() {
                 ) : null}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2">
-                {row.status === "active" && !row.isDefault ? (
+                {row.status === "active" && row.provider !== "tailscale" && !row.isDefault ? (
                   <button type="button" className="text-sm text-ink underline underline-offset-4" onClick={() => void setAsDefault(row.id)}>
                     Utiliser
                   </button>

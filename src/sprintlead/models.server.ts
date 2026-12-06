@@ -283,7 +283,7 @@ export async function listModels(): Promise<StoredModel[]> {
     provider: row.provider,
     model: row.model,
     hint: row.hint,
-    isDefault: row.is_default,
+    isDefault: row.is_default && row.provider !== "tailscale",
     status: row.status === "active" ? "active" : "inactive",
     greeting: row.greeting,
   }));
@@ -314,8 +314,11 @@ export async function saveModel(input: { secret: string; provider: ServiceName; 
   const sql = await getSql();
   const existing = await sql<{ id: string }>`select id from sprint_models`;
   if (existing.length >= 8) throw new Error("Huit clés au plus.");
+  const defaults = await sql<{ id: string }>`
+    select id from sprint_models where is_default = true and provider <> 'tailscale'`;
+  const makeDefault = found.provider !== "tailscale" && defaults.length === 0;
+  if (makeDefault) await sql`update sprint_models set is_default = false`;
   const id = `md_${crypto.randomUUID().slice(0, 8)}`;
-  const makeDefault = existing.length === 0;
   await sql`insert into sprint_models (id, label, provider, base_url, model, secret, hint, is_default, status, greeting)
     values (${id}, ${found.label}, ${found.provider}, ${found.baseUrl}, ${found.model}, ${secret}, ${hintOf(secret)}, ${makeDefault}, 'active', ${found.greeting})`;
   return machines;
@@ -386,7 +389,7 @@ export async function refreshModels(): Promise<StoredModel[]> {
 export async function setDefaultModel(id: string): Promise<void> {
   if (!/^md_[a-z0-9]+$/i.test(id)) throw new Error("Modèle inconnu.");
   const sql = await getSql();
-  const found = await sql<{ id: string }>`select id from sprint_models where id = ${id} and status = 'active'`;
+  const found = await sql<{ id: string }>`select id from sprint_models where id = ${id} and status = 'active' and provider <> 'tailscale'`;
   if (found.length === 0) throw new Error("Modèle inconnu.");
   await sql`update sprint_models set is_default = false`;
   await sql`update sprint_models set is_default = true where id = ${id}`;
@@ -398,7 +401,7 @@ export async function deleteModel(id: string): Promise<void> {
   await sql`delete from sprint_models where id = ${id}`;
   const left = await sql<{ id: string }>`select id from sprint_models where is_default = true`;
   if (left.length === 0) {
-    const first = await sql<{ id: string }>`select id from sprint_models order by created_at limit 1`;
+    const first = await sql<{ id: string }>`select id from sprint_models where provider <> 'tailscale' order by created_at limit 1`;
     if (first[0]) await sql`update sprint_models set is_default = true where id = ${first[0].id}`;
   }
 }
@@ -449,13 +452,13 @@ export async function proposeText(
   } else {
     rows = await sql<{ base_url: string; model: string; secret: string }>`
       select base_url, model, secret from sprint_models
-      where is_default = true and status = 'active' limit 1`;
+      where is_default = true and status = 'active' and provider <> 'tailscale' limit 1`;
   }
   let chosen = rows[0];
   if (!chosen && !provider) {
     const fallback = await sql<{ base_url: string; model: string; secret: string }>`
       select base_url, model, secret from sprint_models
-      where status = 'active' order by created_at desc limit 1`;
+      where status = 'active' and provider <> 'tailscale' order by created_at desc limit 1`;
     chosen = fallback[0];
   }
   if (!chosen) {
