@@ -72,12 +72,12 @@ La page **Apports** permet de choisir une mission existante et de cliquer sur **
 Le serveur SprintLead :
 1. relit la configuration OpenClaw active déjà enregistrée dans `sprint_models` ;
 2. appelle la passerelle privée `/v1/chat/completions` avec le modèle-agent OpenClaw enregistré ;
-3. demande à l'orchestrateur de lancer six sous-agents natifs via `sessions_spawn`, un par spécialité, puis d'attendre leurs résultats ;
-4. expose à l'orchestrateur l'outil client `submit_agency_reports` ; celui-ci doit remettre un lot de six rapports distincts ;
+3. demande à l'orchestrateur d'appeler `agents_list`, découvre les agents existants autorisés, associe chaque spécialité à un identifiant réel distinct, puis lance ces agents via `sessions_spawn` avec `agentId` ; aucun agent n'est créé ;
+4. expose à l'orchestrateur l'outil client `submit_agency_reports` ; celui-ci doit remettre un lot de six rapports distincts avec `sourceAgentId`, l'identifiant réel du bot OpenClaw ;
 5. valide les six identifiants, les sources et les dates, puis enregistre les rapports dans `sprint_agency_reports` ;
 6. affiche une erreur si le lot est absent, incomplet ou invalide. Aucun rapport fictif n'est créé par SprintLead.
 
-Le jeton OpenClaw reste côté serveur et n'est pas inclus dans le prompt. L'appel utilise la session `sprintlead:mission:<missionId>`. L'API OpenClaw Chat Completions doit être activée et le profil de l'agent orchestrateur doit autoriser les outils natifs `sessions_spawn` et `sessions_yield`, ainsi que les outils de recherche nécessaires. Les six tâches sont des sous-agents natifs spécialisés par consigne ; leurs résultats ne sont confirmés qu'après réception et validation du lot de rapports.
+Le jeton OpenClaw reste côté serveur et n'est pas inclus dans le prompt. L'appel utilise la session `sprintlead:mission:<missionId>`. L'API OpenClaw Chat Completions doit être activée et le profil de l'agent orchestrateur doit autoriser `agents_list`, `sessions_spawn` et l'attente des sous-agents (`sessions_yield` ou `agents_wait`), ainsi que les outils de recherche nécessaires. Les identifiants réels sont enregistrés avec les rapports et affichés dans SprintLead. Si six correspondances fiables ne sont pas possibles, l'orchestrateur doit s'arrêter sans créer de bot ni fabriquer de rapport.
 
 ## Limites techniques à ne pas masquer
 
