@@ -54,8 +54,14 @@ L'application écoute sur [http://localhost:5173](http://localhost:5173).
 | `npm run build` | Build de production |
 | `npm run preview` | Sert le build |
 | `npm run typecheck` | Vérifie TypeScript |
+| `npm run test:app` | Tests applicatifs |
+| `npm run lint` | Analyse statique ESLint |
 
 Le paquet npm s'appelle `sprinter-web`. Le produit s'appelle Sprintlead.
+
+## Persistance et déploiement
+
+Pour conserver les données entre les redémarrages d'un serveur déployé, configurez `DATABASE_URL` vers une base PostgreSQL persistante. Sans cette variable, l'application utilise PGlite en mémoire : les données disparaissent au redémarrage du processus. Ne déployez pas une instance de production sans base persistante configurée.
 
 Le parcours Mission utilise le service public `recherche-entreprises.api.gouv.fr` (données SIRENE) et la Base Adresse Nationale. Son premier passage ne vérifie pas encore les sites : le rapprochement OpenStreetMap/Nominatim et la lecture du site interviennent après sélection. Le parcours historique « Chantier » effectue son propre rapprochement OpenStreetMap. Google Places n'est pas branché : les notes, volumes d'avis, variations d'avis et taux de réponse ne sont donc pas mesurés par cette version. Une présence inconnue ne doit jamais être interprétée comme une absence.
 
