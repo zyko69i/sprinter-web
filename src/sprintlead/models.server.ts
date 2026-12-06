@@ -194,24 +194,17 @@ async function ping(provider: keyof typeof PRESETS, model: string, secret: strin
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
       body: JSON.stringify({
         model,
-        max_tokens: nvidia ? 256 : 80,
+        max_tokens: nvidia ? 256 : 64,
         temperature: 0,
-        ...(nvidia ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-        messages: [
-          {
-            role: "system",
-            content: `Tu es l'agent de cette clé. Tu réponds uniquement en français, par exactement cette phrase et rien d'autre : ${READY}`,
-          },
-          { role: "user", content: "Dis ta phrase." },
-        ],
+        messages: [{ role: "user", content: "Réponds en français, en une phrase : prêt." }],
       }),
-      signal: AbortSignal.timeout(nvidia ? 35000 : 20000),
+      signal: AbortSignal.timeout(15000),
     });
     if (response.status === 401 || response.status === 403) return { state: "denied" };
     if (response.status === 404) return { state: "gone", model };
     if (!response.ok) {
-      const detail = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 160);
-      return { state: "bad", detail: `${PRESETS[provider].label} a répondu HTTP ${response.status}${detail ? ` : ${detail}` : "."}` };
+      const detail = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 180);
+      return { state: "bad", detail: `${PRESETS[provider].label} HTTP ${response.status}${detail ? ` : ${detail}` : "."}` };
     }
     const body = (await response.json()) as {
       choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[];
@@ -244,11 +237,11 @@ function candidatesFor(provider: keyof typeof PRESETS, ids: string[]): string[] 
   const preset = [...PRESETS[provider].models];
   if (provider === "agnes") {
     const live = ids.filter((id) => /^agnes/i.test(id) && !/image|video|embed/i.test(id));
-    return uniqueIds(["agnes-3.0-flash", ...live, ...preset]).slice(0, 4);
+    return uniqueIds(["agnes-3.0-flash", ...live, ...preset]).slice(0, 2);
   }
   if (provider === "nvidia") {
     const live = ids.filter((id) => /^nvidia\/nemotron/i.test(id) && !/embed|reward|safety|parse/i.test(id));
-    return uniqueIds([...preset, ...live]).slice(0, 4);
+    return uniqueIds([...preset, ...live]).slice(0, 2);
   }
   return uniqueIds([...preset, ...ids]).slice(0, 3);
 }
@@ -407,13 +400,7 @@ export async function refreshModels(): Promise<StoredModel[]> {
         await sql`update sprint_models set status = 'active', greeting = ${probe.greeting} where id = ${row.id}`;
         return;
       }
-      try {
-        const found = await discover(row.secret, row.label);
-        const label = row.label === "NVIDIA" && found.provider !== "nvidia" ? found.label : row.label;
-        await sql`update sprint_models
-          set label = ${label}, provider = ${found.provider}, base_url = ${found.baseUrl}, model = ${found.model}, status = 'active', greeting = ${found.greeting}
-          where id = ${row.id}`;
-      } catch {
+      if (probe.state === "denied") {
         await sql`update sprint_models set status = 'inactive', greeting = null where id = ${row.id}`;
       }
     }),
@@ -462,14 +449,19 @@ export async function askBrain(provider: "agnes" | "nvidia", system: string, use
       ])),
       signal: AbortSignal.timeout(35000),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      const detail = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 180);
+      throw new Error(`${provider === "nvidia" ? "NVIDIA" : "Agnès"} HTTP ${response.status}${detail ? ` : ${detail}` : "."}`);
+    }
     const body = (await response.json()) as {
       choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[];
     };
     const text = visibleReply(body.choices?.[0]?.message);
-    return text ? text.slice(0, 1600) : null;
-  } catch {
-    return null;
+    if (!text) throw new Error(`${provider === "nvidia" ? "NVIDIA" : "Agnès"} a répondu vide.`);
+    return text.slice(0, 1600);
+  } catch (reason) {
+    if (reason instanceof Error && reason.message.startsWith(provider === "nvidia" ? "NVIDIA" : "Agnès")) throw reason;
+    throw new Error(`${provider === "nvidia" ? "NVIDIA" : "Agnès"} n'a pas répondu.`);
   }
 }
 
@@ -538,8 +530,7 @@ function chatBody(
   return {
     model,
     temperature,
-    max_tokens: maxTokens,
-    ...(nvidia ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+    max_tokens: nvidia ? Math.max(maxTokens, 256) : maxTokens,
     messages,
   };
 }

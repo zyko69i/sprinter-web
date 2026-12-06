@@ -36,11 +36,16 @@ export async function sendChat(brain: "agnes" | "nvidia", text: string): Promise
     previous ? `Historique récent :\n${previous}` : "",
     `Message actuel :\n${body.slice(0, 1200)}`,
   ].filter(Boolean).join("\n\n").slice(0, 4000);
-  const reply = await askBrain(
-    brain,
-    `Tu es ${NAMES[brain]}. Tu parles français, simplement. Tu pilotes les ouvriers, tu ne les remplaces pas. Tu n'inventes ni entreprise, ni site, ni chiffre. Tu tiens compte de l'historique et du dossier fournis. Tu ne dis pas qu'un message a été envoyé.`,
-    prompt,
-  );
+  let reply: string | null = null;
+  try {
+    reply = await askBrain(
+      brain,
+      `Tu es ${NAMES[brain]}. Tu parles français, simplement. Tu pilotes les ouvriers, tu ne les remplaces pas. Tu n'inventes ni entreprise, ni site, ni chiffre. Tu tiens compte de l'historique et du dossier fournis. Tu ne dis pas qu'un message a été envoyé.`,
+      prompt,
+    );
+  } catch (reason) {
+    reply = reason instanceof Error ? reason.message : "Pas de réponse.";
+  }
   const answer = reply ?? `${NAMES[brain]} n'est pas connectée. Collez sa clé sur l'accueil.`;
   const answerId = `ms_${crypto.randomUUID().slice(0, 8)}`;
   await sql`insert into sprint_chat (id, brain, role, body) values (${answerId}, ${brain}, 'assistant', ${answer})`;

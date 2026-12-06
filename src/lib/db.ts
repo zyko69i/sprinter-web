@@ -174,6 +174,49 @@ async function createPgliteSql(): Promise<Sql> {
 
 let sqlPromise: Promise<Sql> | null = null;
 
+function sqliteDialect(text: string): string {
+  return text
+    .replace(/::jsonb/gi, "")
+    .replace(/\bdefault\s+now\(\)/gi, "default (datetime('now'))")
+    .replace(/\bnow\(\)/gi, "datetime('now')")
+    .replace(/\btimestamptz\b/gi, "text")
+    .replace(/\bjsonb\b/gi, "text")
+    .replace(/add column if not exists/gi, "add column");
+}
+
+async function createSqliteSql(): Promise<Sql> {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync("/tmp/sprintlead.sqlite");
+  db.exec("pragma foreign_keys = on");
+  const run = <T>(text: string, params: unknown[]): T[] => {
+    const sql = sqliteDialect(text);
+    const statement = db.prepare(sql.replace(/\$(\d+)/g, () => "?"));
+    const rows = statement.all(...(params as never[])) as T[];
+    return rows;
+  };
+  db.exec(
+    "create table if not exists _migrations (name text primary key, applied_at text not null default (datetime('now')))",
+  );
+  const migrations = import.meta.glob("/migrations/*.sql", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>;
+  const done = run<{ name: string }>("select name from _migrations", []).map((row) => row.name);
+  for (const { name, path } of pendingMigrations(Object.keys(migrations), done)) {
+    db.exec("begin");
+    try {
+      db.exec(sqliteDialect(migrations[path]));
+      db.prepare("insert into _migrations (name) values (?)").run(name);
+      db.exec("commit");
+    } catch (error) {
+      db.exec("rollback");
+      throw error;
+    }
+  }
+  return toSql(async <T>(text: string, params: unknown[]) => run<T>(text, params));
+}
+
 async function createSql(): Promise<Sql> {
   if (typeof window !== "undefined") {
     throw new Error(
@@ -181,6 +224,9 @@ async function createSql(): Promise<Sql> {
         "or a server route loader, never from client code.",
     );
   }
+  // Render's free instance is 512 MiB. PGLite's WASM heap grows toward 2 GiB
+  // and the process is OOM-killed before Agnès or NVIDIA can answer.
+  if (process.env.RENDER === "true") return createSqliteSql();
   return dbSource === "neon" ? createNeonSql() : createPgliteSql();
 }
 
