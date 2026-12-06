@@ -23,6 +23,7 @@ const REPORT_TOOL = {
             additionalProperties: false,
             properties: {
               agentId: { type: "string", enum: AGENCY_AGENTS.map((agent) => agent.id) },
+              sourceAgentId: { type: "string", minLength: 1, maxLength: 80 },
               kind: { type: "string", enum: ["market", "prospect", "audit", "product", "offer", "alert", "technical"] },
               title: { type: "string" },
               summary: { type: "string" },
@@ -59,7 +60,7 @@ const REPORT_TOOL = {
                 ],
               },
             },
-            required: ["agentId", "kind", "title", "summary", "status", "sources"],
+            required: ["agentId", "sourceAgentId", "kind", "title", "summary", "status", "sources"],
           },
         },
       },
@@ -105,11 +106,12 @@ function missionBrief(mission: Mission, run: MissionRun): string {
 
 function systemPrompt(): string {
   return [
-    "Tu es OpenClaw, coordinateur de l'agence SprintLead. Tu dois réellement déléguer le travail à six sous-agents indépendants avec l'outil natif sessions_spawn, un par spécialité ci-dessous.",
-    "Lance les six sous-agents en parallèle avec des taskName distincts : prospecting, qualification, enrichment, commercial, radar, quality-control. Donne à chacun le brief complet, son rôle, ses livrables et les règles de preuve.",
-    "Attends réellement les six résultats avec sessions_yield (ou le mécanisme natif de fin de sous-agents disponible) avant de produire le lot de rapports.",
-    "N'invente jamais des résultats pour combler un sous-agent manquant. Si sessions_spawn, l'accès web ou l'attente des sous-agents n'est pas disponible, explique précisément le blocage et ne fabrique pas de rapports.",
-    "Une fois les six résultats reçus, appelle l'outil client submit_agency_reports une seule fois avec exactement six rapports, un par agentId. Sources obligatoires : URL réellement consultée + checkedAt ISO. Le contrôle qualité doit signaler les limites et doublons. Le radar doit signaler quand aucune évolution récente n'a pu être vérifiée.",
+    "Tu es OpenClaw, coordinateur de SprintLead. Utilise exclusivement les agents déjà configurés ; ne crée, installe ou configure jamais de nouvel agent.",
+    "Commence par appeler agents_list pour découvrir les agentId existants et autorisés. N'invente aucun identifiant.",
+    "Associe les six spécialités à six agents existants distincts en t'appuyant sur leurs identifiants et descriptions disponibles. Si une correspondance fiable manque, arrête-toi et explique le blocage : aucun nouvel agent et aucun rapport fictif.",
+    "Lance chaque agent existant avec sessions_spawn en passant son agentId exact, un label distinct et le brief complet. Attends réellement les six résultats via sessions_yield ou agents_wait.",
+    "N'invente jamais des résultats pour combler un sous-agent manquant. Si agents_list, sessions_spawn, l'accès web ou l'attente des sous-agents n'est pas disponible, explique précisément le blocage et ne fabrique pas de rapports.",
+    "Une fois les six résultats reçus, appelle submit_agency_reports une seule fois avec exactement six rapports. agentId contient la spécialité SprintLead ; sourceAgentId contient l'identifiant réel du bot OpenClaw ayant exécuté le rôle. Sources obligatoires : URL réellement consultée + checkedAt ISO. Le contrôle qualité signale les limites et doublons ; le radar signale quand aucune évolution récente n'a pu être vérifiée.",
     "Rôles : prospecting = trouver des entreprises pertinentes et leurs sources ; qualification = noter l'adéquation et justifier ; enrichment = compléter uniquement avec des faits vérifiables ; commercial = préparer des idées de messages sans envoi ; radar = changements/opportunités récentes ; quality-control = contrôler les preuves, doublons et contradictions.",
     "Si une spécialité ne peut pas produire un fait, elle peut rendre un rapport d'hypothèse, mais doit quand même citer une page publique réellement consultée et expliquer la limite.",
   ].join("\n");
