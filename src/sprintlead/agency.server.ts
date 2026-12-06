@@ -27,6 +27,30 @@ function asObject<T>(value: unknown): T {
   return value as T;
 }
 
+export async function saveAgencyReports(input: unknown[]): Promise<{ saved: number; agentIds: string[] }> {
+  if (!Array.isArray(input) || input.length === 0 || input.length > 12) {
+    throw new Error("Le lot de rapports doit contenir entre 1 et 12 rapports.");
+  }
+  const sql = await getSql();
+  let saved = 0;
+  const agentIds = new Set<string>();
+  for (const raw of input) {
+    const id = agencyReportId(raw && typeof raw === "object" ? (raw as { id?: unknown }).id : undefined);
+    const report = parseAgencyReport(raw, id);
+    agentIds.add(report.agentId);
+    const existing = await sql<{ id: string }>`select id from sprint_agency_reports where id = ${report.id}`;
+    if (existing.length > 0) continue;
+    await sql`insert into sprint_agency_reports
+      (id, agent_id, kind, title, summary, status, sources, company)
+      values (
+        ${report.id}, ${report.agentId}, ${report.kind}, ${report.title}, ${report.summary}, ${report.status},
+        ${JSON.stringify(report.sources)}::jsonb, ${report.company ? JSON.stringify(report.company) : null}::jsonb
+      )`;
+    saved += 1;
+  }
+  return { saved, agentIds: [...agentIds] };
+}
+
 export async function receiveAgencyReport(request: Request): Promise<Response> {
   const secret = env("AGENCY_INTAKE_SECRET");
   if (!secret) {
@@ -49,18 +73,10 @@ export async function receiveAgencyReport(request: Request): Promise<Response> {
     return Response.json({ ok: false, error: "JSON invalide." }, { status: 400 });
   }
   try {
-    const id = agencyReportId(body && typeof body === "object" ? (body as { id?: unknown }).id : undefined);
-    const report = parseAgencyReport(body, id);
-    const sql = await getSql();
-    const existing = await sql<{ id: string }>`select id from sprint_agency_reports where id = ${report.id}`;
-    if (existing.length > 0) return Response.json({ ok: true, id: report.id, duplicate: true });
-    await sql`insert into sprint_agency_reports
-      (id, agent_id, kind, title, summary, status, sources, company)
-      values (
-        ${report.id}, ${report.agentId}, ${report.kind}, ${report.title}, ${report.summary}, ${report.status},
-        ${JSON.stringify(report.sources)}::jsonb, ${report.company ? JSON.stringify(report.company) : null}::jsonb
-      )`;
-    return Response.json({ ok: true, id: report.id }, { status: 201 });
+    const record = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const id = agencyReportId(record.id);
+    const result = await saveAgencyReports([{ ...record, id }]);
+    return Response.json({ ok: true, id, duplicate: result.saved === 0 }, { status: result.saved ? 201 : 200 });
   } catch (reason) {
     const message = reason instanceof Error ? reason.message : "Envoi refusé.";
     return Response.json({ ok: false, error: message }, { status: 400 });

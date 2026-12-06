@@ -307,3 +307,18 @@ export const listAgencyReports = createServerFn({ method: "GET" }).handler(async
 });
 
 
+
+export const dispatchAgencyMission = createServerFn({ method: "POST" })
+  .validator((input: { missionId: string }) => {
+    if (!input?.missionId || !/^ms_[a-z0-9-]+$/i.test(input.missionId)) throw new Error("Mission inconnue.");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const { readWorkspace } = await import("./persist.server");
+    const workspace = await readWorkspace();
+    const mission = workspace.missions.find((item) => item.id === data.missionId);
+    const run = workspace.runs[data.missionId];
+    if (!mission || !run) throw new Error("Cette mission n'a pas encore de résultats à transmettre aux spécialistes.");
+    const { dispatchMissionToOpenClaw } = await import("./agency-dispatch.server");
+    return dispatchMissionToOpenClaw(mission, run);
+  });

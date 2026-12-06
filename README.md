@@ -70,7 +70,7 @@ Le parcours Mission utilise le service public `recherche-entreprises.api.gouv.fr
 
 - Pas d'envoi d'email, de WhatsApp ou d'appel.
 - Pas d'écriture directe dans HubSpot ou Salesforce : l'export est un JSON, et seulement après validation.
-- Pas d'équipe de bots spécialistes autonome : la discussion directe expose Agnès et NVIDIA. OpenClaw peut être configuré et un endpoint reçoit des rapports externes, mais il n'y a pas encore d'orchestrateur qui crée, répartit et supervise des agents.
+- L'équipe de six spécialistes est lancée à la demande depuis Apports via l'orchestrateur OpenClaw déjà configuré. Elle dépend des outils natifs et des permissions réellement activés sur cette passerelle.
 - Pas de relecture radar automatique : le bouton lance chaque passage manuellement.
 - Pas de Google Places ni de mesure des avis clients dans cette version.
 - Les 30 playbooks partagent une grille de signaux. La thèse et le profil Twin changent selon le métier.
@@ -90,6 +90,6 @@ Le modèle cible est une équipe de spécialistes pilotée par OpenClaw :
 
 SprintLead centralise les rapports, les sources et l'historique dans la page **Apports**. Les spécialistes sont définis dans `src/sprintlead/agency-agents.ts`. Un agent n'est jamais affiché comme opérationnel sur la seule base de son nom : un rapport reçu confirme uniquement qu'il a contribué.
 
-Le contrat d'échange et les limites techniques sont documentés dans [docs/openclaw-agent-contract.md](docs/openclaw-agent-contract.md). À ce stade, l'API `/api/agency/intake` sait recevoir les rapports externes ; le dispatch des tâches vers OpenClaw et son aller-retour asynchrone restent à connecter et à tester réellement. La connexion OpenClaw enregistrée vérifie actuellement l'accès à la passerelle, elle ne prouve pas qu'une équipe de spécialistes a exécuté une mission.
+Le contrat d'échange et les limites techniques sont documentés dans [docs/openclaw-agent-contract.md](docs/openclaw-agent-contract.md). Depuis **Apports**, sélectionnez une mission et lancez les six spécialistes. SprintLead appelle la passerelle OpenClaw déjà enregistrée, demande six sous-agents natifs et n'enregistre le passage comme réussi qu'après réception d'un lot de six rapports sourcés. Le premier lancement réel doit confirmer que les outils `sessions_spawn`, `sessions_yield` et la recherche web sont autorisés dans la configuration effective d'OpenClaw.
 
 La CI est volontairement en lecture seule : elle installe, construit et teste le projet, sans pousser de commit ni modifier la branche.

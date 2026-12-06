@@ -65,10 +65,23 @@ Le champ `company` est facultatif. Pour un rapport multi-entreprises, le résum�
 7. Utiliser un identifiant stable parmi ceux du registre des spécialistes.
 8. En cas d'échec, transmettre un rapport d'erreur exploitable plutôt que fabriquer un résultat.
 
+## Déclenchement depuis SprintLead
+
+La page **Apports** permet de choisir une mission existante et de cliquer sur **Lancer les six spécialistes**.
+
+Le serveur SprintLead :
+1. relit la configuration OpenClaw active déjà enregistrée dans `sprint_models` ;
+2. appelle la passerelle privée `/v1/chat/completions` avec le modèle-agent OpenClaw enregistré ;
+3. demande à l'orchestrateur de lancer six sous-agents natifs via `sessions_spawn`, un par spécialité, puis d'attendre leurs résultats ;
+4. expose à l'orchestrateur l'outil client `submit_agency_reports` ; celui-ci doit remettre un lot de six rapports distincts ;
+5. valide les six identifiants, les sources et les dates, puis enregistre les rapports dans `sprint_agency_reports` ;
+6. affiche une erreur si le lot est absent, incomplet ou invalide. Aucun rapport fictif n'est créé par SprintLead.
+
+Le jeton OpenClaw reste côté serveur et n'est pas inclus dans le prompt. L'appel utilise la session `sprintlead:mission:<missionId>`. L'API OpenClaw Chat Completions doit être activée et le profil de l'agent orchestrateur doit autoriser les outils natifs `sessions_spawn` et `sessions_yield`, ainsi que les outils de recherche nécessaires. Les six tâches sont des sous-agents natifs spécialisés par consigne ; leurs résultats ne sont confirmés qu'après réception et validation du lot de rapports.
+
 ## Limites techniques à ne pas masquer
 
-- L'API d'intake reçoit et enregistre les rapports ; elle ne constitue pas à elle seule une file de tâches.
-- La connexion OpenClaw actuellement enregistrée sert à vérifier l'accès à sa passerelle. Le dispatch de missions aux spécialistes et le retour asynchrone doivent encore faire l'objet d'un aller-retour réel testé.
-- La page Apports affiche le registre des spécialistes et les rapports reçus. Un agent sans rapport est affiché comme non confirmé, pas comme connecté.
-- Le radar de l'application historique reste déclenché manuellement tant qu'un ordonnanceur externe n'est pas branché.
-- Aucun envoi commercial ne doit être considéré comme effectué depuis SprintLead.
+- Le premier test réel dépend de la configuration et des permissions effectives de la passerelle OpenClaw ; SprintLead ne peut pas activer à distance un outil désactivé dans OpenClaw.
+- Le radar de l'application ne devient pas un ordonnanceur permanent : le lancement de l'équipe se fait manuellement depuis Apports.
+- Aucun email, WhatsApp, appel ou formulaire commercial n'est envoyé. Le spécialiste commercial ne produit que des brouillons.
+- Une réponse textuelle de l'orchestrateur sans lot de six rapports n'est jamais affichée comme une exécution réussie.
