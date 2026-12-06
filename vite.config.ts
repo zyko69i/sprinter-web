@@ -170,10 +170,9 @@ export default defineConfig(({ command, isPreview }) => ({
     ...(command === "build" || isPreview
       ? [
           nitro({
-            // Vercel's TanStack Start adapter requires Nitro's Vercel output.
-            // Do not force node-server: that emits .output and leaves Vercel
-            // looking for its default dist directory.
-            preset: "vercel",
+            // Render starts `node .output/server/index.mjs`. The Vercel preset
+            // does not emit that file, so this service must stay on node-server.
+            preset: "node-server",
             // Auto-registers server/middleware/* (the PWA install page +
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.

@@ -111,7 +111,12 @@ async function createPgliteSql(): Promise<Sql> {
   // data survives source edits (it resets on dev-server restart).
   globalRef.__pgliteInstance__ ??= (async () => {
     const { PGlite } = await import("@electric-sql/pglite");
+    const onRender = process.env.RENDER === "true";
     const pg = new PGlite({
+      // In-memory PGLite plus the Node server exceeds Render's free 512 MiB
+      // and the instance is OOM-killed before Agnès or NVIDIA can answer.
+      // A file-backed database keeps the WASM heap small enough to stay up.
+      ...(onRender ? { dataDir: "/tmp/sprintlead-pg", relaxedDurability: true } : {}),
       parsers: {
         [OID_INT8]: Number,
         [OID_DATE]: identity,
