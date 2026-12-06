@@ -4,11 +4,14 @@ on:
   push:
     branches: [main, evolution]
   pull_request:
-    branches: [main]
-  workflow_dispatch:
+    branches: [main, evolution]
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -27,7 +30,7 @@ jobs:
         run: npm run build
       - name: TypeScript
         run: npm run typecheck
-      - name: Application tests
+      - name: Tests
         run: npm run test:app
       - name: Lint
         run: npm run lint

@@ -71,3 +71,22 @@ Le parcours Mission utilise le service public `recherche-entreprises.api.gouv.fr
 - Pas d'envoi d'email, de WhatsApp ou d'appel.
 - Pas d'écriture dans HubSpot ou Salesforce : l'export est un JSON, et seulement après validation.
 - Les 30 playbooks partagent une grille de signaux. La thèse et le profil Twin changent selon le métier.
+
+
+## Équipe d'agents et OpenClaw
+
+Le modèle cible est une équipe de spécialistes pilotée par OpenClaw :
+
+- **OpenClaw** coordonne les missions et les délégations.
+- **Prospection** recherche les entreprises cibles.
+- **Qualification** évalue leur adéquation avec la mission.
+- **Enrichissement** complète les fiches à partir de preuves publiques.
+- **Approche commerciale** prépare des brouillons sans les envoyer.
+- **Radar** repère les changements et opportunités.
+- **Contrôle qualité** vérifie les sources, doublons et incohérences.
+
+SprintLead centralise les rapports, les sources et l'historique dans la page **Apports**. Les spécialistes sont définis dans `src/sprintlead/agency-agents.ts`. Un agent n'est jamais affiché comme opérationnel sur la seule base de son nom : un rapport reçu confirme uniquement qu'il a contribué.
+
+Le contrat d'échange et les limites techniques sont documentés dans [docs/openclaw-agent-contract.md](docs/openclaw-agent-contract.md). À ce stade, l'API `/api/agency/intake` sait recevoir les rapports externes ; le dispatch des tâches vers OpenClaw et son aller-retour asynchrone restent à connecter et à tester réellement. La connexion OpenClaw enregistrée vérifie actuellement l'accès à la passerelle, elle ne prouve pas qu'une équipe de spécialistes a exécuté une mission.
+
+La CI est volontairement en lecture seule : elle installe, construit et teste le projet, sans pousser de commit ni modifier la branche.
