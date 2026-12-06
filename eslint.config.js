@@ -11,14 +11,14 @@ export default tseslint.config(
   },
   {
     ...js.configs.recommended,
-    files: ["scripts/**/*.{js,mjs,cjs}", "vite.config.ts", "eslint.config.js"],
+    files: ["scripts/**/*.{js,mjs,cjs}", "eslint.config.js"],
     languageOptions: {
-      globals: { ...globals.node },
+      globals: { ...globals.node, ...globals.browser },
     },
   },
   ...tseslint.configs.recommended.map((entry) => ({
     ...entry,
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["**/*.{ts,tsx}"],
   })),
   {
     files: ["src/**/*.{ts,tsx}"],

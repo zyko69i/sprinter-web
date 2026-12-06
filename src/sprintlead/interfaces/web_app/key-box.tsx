@@ -74,7 +74,7 @@ export function KeyBox() {
     };
   }, []);
 
-  async function useAsDefault(id: string) {
+  async function setAsDefault(id: string) {
     setError("");
     try {
       setRows(await chooseModel({ data: { id } }));
@@ -204,7 +204,7 @@ export function KeyBox() {
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2">
                 {row.status === "active" && !row.isDefault ? (
-                  <button type="button" className="text-sm text-ink underline underline-offset-4" onClick={() => void useAsDefault(row.id)}>
+                  <button type="button" className="text-sm text-ink underline underline-offset-4" onClick={() => void setAsDefault(row.id)}>
                     Utiliser
                   </button>
                 ) : null}

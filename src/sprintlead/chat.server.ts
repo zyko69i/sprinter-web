@@ -25,11 +25,21 @@ export async function sendChat(brain: "agnes" | "nvidia", text: string): Promise
   const history = await listChat(brain);
   const notes = await sql<{ title: string; body: string }>`
     select title, body from sprint_returns where order_id = (select id from sprint_orders order by created_at desc limit 1)`;
-  const dossier = notes.map((row) => `${row.title}\n${row.body}`).join("\n\n").slice(0, 3000);
+  const dossier = notes.map((row) => `${row.title}\n${row.body}`).join("\n\n").slice(0, 1000);
+  const previous = history
+    .slice(0, -1)
+    .map((line) => `${line.role === "assistant" ? NAMES[brain] : "Utilisateur"} : ${line.body}`)
+    .join("\n")
+    .slice(-1600);
+  const prompt = [
+    dossier ? `Dossier du chantier :\n${dossier}` : "",
+    previous ? `Historique récent :\n${previous}` : "",
+    `Message actuel :\n${body.slice(0, 1200)}`,
+  ].filter(Boolean).join("\n\n").slice(0, 4000);
   const reply = await askBrain(
     brain,
-    `Tu es ${NAMES[brain]}. Tu parles français, simplement. Tu pilotes les ouvriers, tu ne les remplaces pas. Tu n'inventes ni entreprise, ni site, ni chiffre. Si un dossier est fourni, tu t'en tiens à lui. Tu ne dis pas qu'un message a été envoyé.`,
-    dossier ? `Dossier du chantier :\n${dossier}\n\nMessage :\n${body}` : body,
+    `Tu es ${NAMES[brain]}. Tu parles français, simplement. Tu pilotes les ouvriers, tu ne les remplaces pas. Tu n'inventes ni entreprise, ni site, ni chiffre. Tu tiens compte de l'historique et du dossier fournis. Tu ne dis pas qu'un message a été envoyé.`,
+    prompt,
   );
   const answer = reply ?? `${NAMES[brain]} n'est pas connectée. Collez sa clé sur l'accueil.`;
   const answerId = `ms_${crypto.randomUUID().slice(0, 8)}`;
