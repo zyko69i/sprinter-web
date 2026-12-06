@@ -114,7 +114,9 @@ export function saleKit(company: CompanyRecord, mission: Mission, now: string, m
     : "Le lien carte ouvre une recherche Google Maps. Ce n'est pas une fiche Google vérifiée.";
   const site = websiteFound
     ? `Un site public a été trouvé : ${company.website}.`
-    : "Aucun site public n'a été trouvé.";
+    : mapMatched
+      ? "La fiche OpenStreetMap correspondante ne renseigne aucun site public."
+      : "Aucun rapprochement OpenStreetMap confirmé : la présence d'un site reste inconnue.";
   const form =
     company.siteChecked && company.hasContactForm === false
       ? " La page lue n'a pas de formulaire."

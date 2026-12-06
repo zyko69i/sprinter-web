@@ -1,4 +1,4 @@
-import type { CompanyRecord, Signal, SignalKind, SourceId } from "../../types";
+import type { CompanyRecord, Signal, SignalKind, SourceId } from "../../types.ts";
 
 const COPY: Record<SignalKind, { label: string; source: SourceId }> = {
   slow_site: { label: "Site lent", source: "official_site" },
@@ -40,19 +40,17 @@ function push(
 export function extractSignals(company: CompanyRecord, observedAt: string): Signal[] {
   const signals: Signal[] = [];
 
-  if (!company.website) {
+  if (!company.website && company.osmMatched) {
     push(
       signals,
       company,
       "thin_web_presence",
-      company.osmMatched
-        ? "L'établissement est connu sur la carte, mais aucun site n'est publié. Aucun site n'a été inventé."
-        : "Aucun site n'est publié dans les sources lues.",
-      company.osmMatched ? 0.72 : 0.58,
+      "La fiche OpenStreetMap correspondant à cet établissement ne renseigne aucun site public.",
+      0.72,
       observedAt,
       "openstreetmap",
     );
-  } else if (!company.siteChecked) {
+  } else if (company.website && !company.siteChecked) {
     push(
       signals,
       company,

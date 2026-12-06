@@ -101,7 +101,13 @@ export function CompaniesPage() {
                   </Link>
                   <p className="mt-1 text-sm text-muted">
                     SIRET {item.company.siret} · {item.company.city}
-                    {item.sale?.websiteFound ? " · site trouvé" : item.sale ? " · pas de site trouvé" : ""}
+                    {item.sale?.websiteFound
+                      ? " · site trouvé"
+                      : item.sale
+                        ? item.company.osmMatched
+                          ? " · aucun site renseigné sur la fiche OSM"
+                          : " · site non vérifié"
+                        : ""}
                   </p>
                 </div>
                 <a

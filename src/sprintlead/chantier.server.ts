@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
-import { NAF_BY_PLAYBOOK, PLAYBOOKS } from "./catalog";
+import { NAF_BY_PLAYBOOK, PLAYBOOKS, getPlaybook } from "./catalog";
+import { matchOsm, paceOsm, resolveZone, searchRegistry } from "./http.server";
 import { askBrain } from "./models.server";
 
 const UA = "Sprintlead/1.0 (https://github.com/zyko69i/sprinter-web)";
@@ -45,77 +46,79 @@ async function officialPlace(city: string): Promise<Place> {
   };
 }
 
-type Firm = { name: string; siret: string; naf: string; address: string; website: string | null };
-
 function nafFor(trade: string): string[] {
   const key = trade.toLowerCase();
   const found = PLAYBOOKS.find(
-    (item) => item.name.toLowerCase() === key || item.aliases.some((alias) => alias === key) || item.trades.some((token) => token === key),
+    (item) =>
+      item.name.toLowerCase() === key ||
+      item.aliases.some((alias) => alias === key) ||
+      item.trades.some((token) => token === key),
   );
   return found ? (NAF_BY_PLAYBOOK[found.id] ?? []) : [];
 }
 
-async function findWebsite(name: string, city: string): Promise<string | null> {
-  const params = new URLSearchParams({
-    q: `${name} ${city}`,
-    format: "jsonv2",
-    extratags: "1",
-    countrycodes: "fr",
-    limit: "1",
-  });
-  try {
-    const rows = await getJson<{ extratags?: Record<string, string> }[]>(
-      `https://nominatim.openstreetmap.org/search?${params}`,
-    );
-    const tags = rows[0]?.extratags ?? {};
-    const site = tags.website || tags["contact:website"] || tags.url || tags["contact:url"] || "";
-    return site.startsWith("http") ? site : null;
-  } catch {
-    return null;
-  }
-}
-
-async function registry(trade: string, place: Place): Promise<{ kept: string; removed: string; keptCount: number; removedCount: number }> {
+async function registry(trade: string, place: Place): Promise<{
+  kept: string;
+  removed: string;
+  unknown: string;
+  keptCount: number;
+  removedCount: number;
+  unknownCount: number;
+}> {
   const naf = nafFor(trade);
   if (naf.length === 0) {
-    return { kept: "Ce métier n'est pas dans la liste. Choisissez-le dans le menu.", removed: "Aucun croisement.", keptCount: 0, removedCount: 0 };
+    return {
+      kept: "Ce métier n'est pas dans la liste. Choisissez-le dans le menu.",
+      removed: "Aucun croisement.",
+      unknown: "Aucun croisement.",
+      keptCount: 0,
+      removedCount: 0,
+      unknownCount: 0,
+    };
   }
-  const params = new URLSearchParams({
-    q: trade,
-    code_commune: place.citycode,
-    activite_principale: naf.join(","),
-    etat_administratif: "A",
-    per_page: "12",
-  });
-  const body = await getJson<{
-    results?: {
-      nom_complet?: string;
-      activite_principale?: string;
-      siege?: { siret?: string; adresse?: string; etat_administratif?: string };
-    }[];
-  }>(`https://recherche-entreprises.api.gouv.fr/search?${params}`);
-  const rows = (body.results ?? [])
-    .filter((row) => row.siege?.etat_administratif !== "F" && row.nom_complet && row.siege?.siret)
-    .slice(0, 8);
-  const firms: Firm[] = [];
-  for (const row of rows) {
-    const website = await findWebsite(row.nom_complet ?? "", place.name);
-    firms.push({
-      name: row.nom_complet ?? "",
-      siret: row.siege?.siret ?? "",
-      naf: row.activite_principale ?? "",
-      address: row.siege?.adresse ?? place.name,
-      website,
-    });
+  const entry = PLAYBOOKS.find((item) =>
+    item.name.toLowerCase() === trade.toLowerCase() ||
+    item.aliases.some((alias) => alias === trade.toLowerCase()) ||
+    item.trades.some((token) => token === trade.toLowerCase()),
+  );
+  if (!entry) {
+    return {
+      kept: "Ce métier n'est pas dans la liste. Choisissez-le dans le menu.",
+      removed: "Aucun croisement.",
+      unknown: "Aucun croisement.",
+      keptCount: 0,
+      removedCount: 0,
+      unknownCount: 0,
+    };
   }
-  const open = firms.filter((firm) => !firm.website);
-  const closed = firms.filter((firm) => firm.website);
-  const line = (firm: Firm) => `${firm.name} — ${firm.siret} — ${firm.naf} — ${firm.address}`;
+
+  const playbook = getPlaybook(entry.id);
+  const zone = await resolveZone(place.name, naf, trade);
+  const units = (await searchRegistry(zone, playbook, trade)).slice(0, 8);
+  const kept: string[] = [];
+  const removed: string[] = [];
+  const unknown: string[] = [];
+
+  for (const unit of units) {
+    await paceOsm();
+    const osm = await matchOsm(unit, place.name, playbook).catch(() => null);
+    const line = `${unit.name} — ${unit.siret} — ${unit.naf} — ${unit.address}`;
+    if (!osm?.matched) {
+      unknown.push(`${line} — site non vérifié : rapprochement OSM non confirmé.`);
+    } else if (osm.website) {
+      removed.push(`${unit.name} — ${osm.website}`);
+    } else {
+      kept.push(`${line} — aucun site renseigné sur la fiche OSM.`);
+    }
+  }
+
   return {
-    kept: open.length ? open.map(line).join("\n") : "Aucune entreprise de ce métier sans site public.",
-    removed: closed.length ? closed.map((firm) => `${firm.name} — ${firm.website}`).join("\n") : "Aucune entreprise retirée : aucun site public trouvé.",
-    keptCount: open.length,
-    removedCount: closed.length,
+    kept: kept.length ? kept.join("\n") : "Aucune fiche OSM correspondante sans site renseigné.",
+    removed: removed.length ? removed.join("\n") : "Aucune entreprise retirée sur la base d'un site OSM trouvé.",
+    unknown: unknown.length ? unknown.join("\n") : "Aucun cas non vérifié.",
+    keptCount: kept.length,
+    removedCount: removed.length,
+    unknownCount: unknown.length,
   };
 }
 
@@ -140,7 +143,7 @@ async function notices(place: Place): Promise<string> {
 }
 
 const BRIEF =
-  "Tu es le cerveau de Sprintlead. Tu parles français, en phrases courtes. Tu n'inventes ni entreprise, ni site, ni chiffre. Les ouvriers lisent seulement le registre SIRENE, la Base Adresse Nationale, OpenStreetMap et le BODACC. Ils ne gardent que le métier demandé, dans la ville, sans site public déjà trouvé. Chaque fait doit rester attaché à sa source. Tu ne dis pas qu'un message a été envoyé.";
+  "Tu es le cerveau de Sprintlead. Tu parles français, en phrases courtes. Tu n'inventes ni entreprise, ni site, ni chiffre. Les ouvriers lisent seulement le registre SIRENE, la Base Adresse Nationale, OpenStreetMap et le BODACC. Ils distinguent les fiches OSM sans site renseigné des entreprises dont le site reste non vérifié. Chaque fait doit rester attaché à sa source. Tu ne dis pas qu'un message a été envoyé.";
 
 const QUESTIONS = {
   offer: "Qu'est-ce que vous vendez ?",
@@ -189,15 +192,18 @@ export async function runChantier(input: { trade: string; city: string; offer: s
   const crossed = await registry(trade, place).catch(() => ({
     kept: "Le registre n'a pas répondu.",
     removed: "Le croisement des sites n'a pas abouti.",
+    unknown: "Le rapprochement OpenStreetMap n'a pas abouti : les sites restent inconnus.",
     keptCount: 0,
     removedCount: 0,
+    unknownCount: 0,
   }));
   const announced = await notices(place).catch(() => "Le BODACC n'a pas répondu.");
   const notes = [
     `Demande : ${trade} à ${place.name}. Offre : ${offer}.`,
     `Adresse officielle : ${place.name}, code commune ${place.citycode}, département ${place.depcode}.`,
-    `Sans site public :\n${crossed.kept}`,
+    `Fiches OSM sans site renseigné :\n${crossed.kept}`,
     `Retirées, un site existe déjà :\n${crossed.removed}`,
+    `Sites non vérifiés :\n${crossed.unknown}`,
     `Annonces :\n${announced}`,
   ].join("\n\n");
   const brainOrder = BRIEF;
@@ -208,7 +214,7 @@ export async function runChantier(input: { trade: string; city: string; offer: s
   const nexus = [
     `${trade} à ${place.name}.`,
     `Offre : ${offer}.`,
-    `${crossed.keptCount} entreprise${crossed.keptCount > 1 ? "s" : ""} sans site public. ${crossed.removedCount} retirée${crossed.removedCount > 1 ? "s" : ""} parce qu'un site existe déjà.`,
+    `${crossed.keptCount} fiche(s) OSM sans site renseigné. ${crossed.removedCount} entreprise(s) avec un site trouvé. ${crossed.unknownCount} site(s) non vérifié(s).`,
     "Les ouvriers ont croisé le registre, l'adresse et OpenStreetMap. Les cerveaux composent seulement à partir de ça.",
     agnes ? "Agnès a composé à partir de ces notes." : "",
     nvidia ? "NVIDIA a composé à partir de ces notes." : "",
@@ -226,8 +232,9 @@ export async function runChantier(input: { trade: string; city: string; offer: s
       body: `${place.name}, code commune ${place.citycode}, département ${place.depcode}. Consultée le ${day}.`,
       source: "https://api-adresse.data.gouv.fr",
     },
-    { author: "registre", title: "Sans site", body: crossed.kept, source: "https://recherche-entreprises.api.gouv.fr" },
+    { author: "registre", title: "Sans site renseigné sur fiche OSM", body: crossed.kept, source: "https://recherche-entreprises.api.gouv.fr" },
     { author: "site", title: "Sites déjà en ligne", body: crossed.removed, source: "https://www.openstreetmap.org" },
+    { author: "incertain", title: "Sites non vérifiés", body: crossed.unknown, source: "https://www.openstreetmap.org" },
     { author: "annonces", title: "Annonces", body: announced, source: "https://www.bodacc.fr" },
   ];
   const sql = await getSql();

@@ -1,6 +1,6 @@
-import { getIcp, icpName } from "../catalog";
-import { cityFit, clampScore, tradeFit } from "../match";
-import type { CompanyRecord, IcpProfile, Mission, Playbook, Signal, TwinMatch } from "../types";
+import { getIcp, icpName } from "../catalog.ts";
+import { cityFit, clampScore, tradeFit } from "../match.ts";
+import type { CompanyRecord, IcpProfile, Mission, Playbook, Signal, TwinMatch } from "../types.ts";
 
 const REFERENCE_YEAR = 2026;
 
@@ -36,13 +36,16 @@ export function matchTwin(
   }
 
   if (icp.wantsFormGap) {
-    if (!company.website || company.hasContactForm === false) {
+    if ((company.osmMatched && !company.website) || company.hasContactForm === false) {
       match += 28;
       reasons.push(
         company.website
           ? "Le site a été lu : pas de formulaire. Le besoin n'est pas le code NAF, c'est le chemin de contact."
-          : "Pas de site dans les sources branchées. Twin lit une vitrine absente, pas un métier.",
+          : "La fiche OpenStreetMap correspondant à l'établissement ne renseigne aucun site public.",
       );
+    } else if (!company.website && !company.osmMatched) {
+      match += 4;
+      reasons.push("Présence du site inconnue : aucune fiche OpenStreetMap correspondante n'a été vérifiée.");
     } else if (company.hasContactForm == null) {
       match += 8;
       reasons.push("Le site annoncé n'a pas pu être lu. Le formulaire reste inconnu, donc peu scoré.");

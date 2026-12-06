@@ -99,7 +99,7 @@ export function Chantier() {
           ...prev,
           {
             role: "ai",
-            body: "C'est noté. Les ouvriers partent sur les sources officielles. Ils ne gardent que les entreprises sans site public.",
+            body: "C'est noté. Les ouvriers croisent les entreprises avec OpenStreetMap et séparent les fiches sans site renseigné des sites qui restent non vérifiés.",
           },
         ]);
         setBoard(await runChantier({ data: { trade, city: value, offer } }));

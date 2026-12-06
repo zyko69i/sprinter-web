@@ -56,7 +56,13 @@ export function CompanySheet({ id }: { id: string }) {
         <Fact label="Téléphone" value={displayPhone(company.phone)} />
         <Fact
           label="Site"
-          value={company.website ? displaySite(company.website) : "Aucun site trouvé"}
+          value={
+            company.website
+              ? displaySite(company.website)
+              : company.osmMatched
+                ? "Aucun site renseigné sur la fiche OpenStreetMap correspondante"
+                : "Site non vérifié"
+          }
         />
       </dl>
       {company.website ? (

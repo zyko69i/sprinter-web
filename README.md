@@ -7,11 +7,11 @@ Le dépôt s'appelle `sprinter-web`. Le produit s'appelle Sprintlead.
 ## Chaîne
 
 1. **Mission** — cible, ville, offre, playbook (30), fréquence radar. Ce contexte est passé partout.
-2. **Extraction** — `agent.engine` interroge Google Places, SIRENE et les sites officiels. `collector` fusionne une fiche par SIREN.
+2. **Extraction** — `http.server` interroge le service public de recherche des entreprises (données SIRENE) et la Base Adresse Nationale. Après sélection, OpenStreetMap/Nominatim sert au rapprochement du lieu et du site publié. Le HTML du site officiel est ensuite lu. Aucun connecteur Google Places n'est actuellement branché.
 3. **Signaux** — `signal_extractor` date et source chaque besoin. `confidence_scorer` ajuste la confiance selon la source. Ce n'est pas le score /100.
 4. **Priorisation & Twin** — le playbook sectoriel note l'opportunité. Twin compare la fiche à un profil de client idéal. Le match secteur seul est affiché à côté, pour montrer qu'un bon code NAF ne suffit pas.
 5. **Approches** — email, WhatsApp, trame d'appel. `approval.gate` bloque l'export tant qu'un humain n'a pas validé. `sent` reste `false`.
-6. **Radar** — `radar.scheduler` relit les fiches suivies et peut renforcer un pic d'avis. Toujours aucun envoi.
+6. **Radar** — la relecture est déclenchée manuellement depuis l'écran. `nextRunAt` calcule et affiche une échéance, mais aucun déclencheur planifié automatique n'est encore branché. Toujours aucun envoi.
 
 ## Arborescence
 
@@ -57,7 +57,7 @@ L'application écoute sur [http://localhost:5173](http://localhost:5173).
 
 Le paquet npm s'appelle `sprinter-web`. Le produit s'appelle Sprintlead.
 
-Les sources Places, SIRENE et sites lisent un registre local d'entreprises fictives. Les fonctions ont déjà la forme des connecteurs.
+Le parcours Mission utilise le service public `recherche-entreprises.api.gouv.fr` (données SIRENE) et la Base Adresse Nationale. Son premier passage ne vérifie pas encore les sites : le rapprochement OpenStreetMap/Nominatim et la lecture du site interviennent après sélection. Le parcours historique « Chantier » effectue son propre rapprochement OpenStreetMap. Google Places n'est pas branché : les notes, volumes d'avis, variations d'avis et taux de réponse ne sont donc pas mesurés par cette version. Une présence inconnue ne doit jamais être interprétée comme une absence.
 
 
 ## Ce que ça ne fait pas

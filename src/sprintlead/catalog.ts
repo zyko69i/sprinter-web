@@ -1,5 +1,5 @@
-import { related } from "./match";
-import type { IcpProfile, Playbook, SignalKind } from "./types";
+import { related } from "./match.ts";
+import type { IcpProfile, Playbook, SignalKind } from "./types.ts";
 
 const TRADE_WEIGHTS: Partial<Record<SignalKind, number>> = {
   thin_web_presence: 18,
