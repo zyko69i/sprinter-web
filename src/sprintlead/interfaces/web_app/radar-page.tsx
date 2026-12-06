@@ -18,7 +18,7 @@ export function RadarPage() {
         lede="La fréquence est une échéance indicative. Le bouton lance la relecture à la demande : aucun passage automatique n'est exécuté pour l'instant. Personne n'est contacté."
         action={
           activeRun ? (
-            <Button onClick={() => activeMissionId && void radar(activeMissionId)} disabled={running}>
+            <Button onClick={() => activeMissionId && void radar(activeMissionId).catch(() => undefined)} disabled={running}>
               {running ? "Relecture…" : "Relancer la recherche"}
             </Button>
           ) : (

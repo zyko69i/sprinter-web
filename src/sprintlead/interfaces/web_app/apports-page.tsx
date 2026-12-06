@@ -32,7 +32,7 @@ export function ApportsPage() {
       <PageIntro
         kicker="Équipe IA · OpenClaw"
         title="Les spécialistes et leurs rapports."
-        lede="OpenClaw coordonne les spécialistes. Ils travaillent sur leurs outils et déposent ici leurs résultats, les sources et les éléments à vérifier. SprintLead centralise le suivi ; il ne prétend pas qu'un agent a travaillé tant qu'aucun retour n'a été reçu."
+        lede="Les rôles spécialisés sont présentés ici. OpenClaw peut être connecté séparément et les agents externes peuvent déposer leurs rapports ; SprintLead ne les crée ni ne les lance automatiquement. Un agent n'est considéré comme ayant contribué qu'après réception d'un rapport."
       />
 
       <section className="mt-8">

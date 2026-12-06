@@ -71,13 +71,20 @@ export function SprintProvider({ children }: { children: React.ReactNode }) {
         }
       },
       activate: async (id) => {
-        setWorkspace((current) => (current ? { ...current, activeMissionId: id } : current));
-        const next = await activateMission({ data: { id } });
-        setWorkspace(next);
+        setError(null);
+        try {
+          setWorkspace(await activateMission({ data: { id } }));
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : "Impossible de changer de mission.");
+        }
       },
       approve: async (missionId, companyId, channel, status) => {
-        const next = await setDraftApproval({ data: { missionId, companyId, channel, status } });
-        setWorkspace(next);
+        setError(null);
+        try {
+          setWorkspace(await setDraftApproval({ data: { missionId, companyId, channel, status } }));
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : "Impossible d'enregistrer la validation.");
+        }
       },
       edit: (missionId, companyId, channel, body) => {
         const key = `${missionId}:${companyId}:${channel}`;

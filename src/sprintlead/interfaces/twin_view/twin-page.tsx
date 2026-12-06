@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageIntro } from "@/components/ui";
 import { NO_OPPORTUNITIES } from "@/sprintlead/empty";
 import { twinVerdict } from "@/sprintlead/engines/twin.engine";
@@ -14,6 +14,7 @@ export function TwinPage() {
     opportunities[0]?.company.id ??
     "";
   const [selected, setSelected] = useState(suggested);
+  useEffect(() => setSelected(suggested), [activeMissionId, suggested]);
   const current = opportunities.find((item) => item.company.id === selected) ?? opportunities[0];
 
   return (
