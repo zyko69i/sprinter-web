@@ -20,6 +20,7 @@ export type AgencyCompany = {
 export type AgencyReport = {
   id: string;
   agentId: string;
+  sourceAgentId?: string;
   kind: AgencyKind;
   title: string;
   summary: string;
@@ -112,9 +113,12 @@ export function parseAgencyReport(input: unknown, id: string): Omit<AgencyReport
   });
   const agentId = clean(record.agentId, 40, "L'agent");
   if (!/^[a-z0-9][a-z0-9_-]*$/i.test(agentId)) throw new Error("Nom d'agent invalide.");
+  const sourceAgentId = record.sourceAgentId == null ? undefined : clean(record.sourceAgentId, 80, "L'identifiant OpenClaw");
+  if (sourceAgentId && !/^[a-z0-9][a-z0-9_.-]*$/i.test(sourceAgentId)) throw new Error("Identifiant OpenClaw invalide.");
   return {
     id,
     agentId,
+    ...(sourceAgentId ? { sourceAgentId } : {}),
     kind: record.kind as AgencyKind,
     title: clean(record.title, 160, "Le titre"),
     summary: clean(record.summary, 2000, "Le résumé"),
