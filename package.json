@@ -16,11 +16,11 @@
     "preview:stop": "node scripts/preview.mjs stop",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/sprintlead/pipeline/02_enrichment/signal_extractor.test.ts src/sprintlead/engines/twin.engine.test.ts src/sprintlead/agency-agents.test.ts",
+    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/sprintlead/pipeline/02_enrichment/signal_extractor.test.ts src/sprintlead/engines/twin.engine.test.ts src/sprintlead/pipeline/04_generation/draft_email.ai.test.ts src/sprintlead/agency-agents.test.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "start": "node .output/server/index.mjs",
-    "test:app": "node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/sprintlead/pipeline/02_enrichment/signal_extractor.test.ts src/sprintlead/engines/twin.engine.test.ts src/sprintlead/agency-agents.test.ts"
+    "test:app": "node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/sprintlead/pipeline/02_enrichment/signal_extractor.test.ts src/sprintlead/engines/twin.engine.test.ts src/sprintlead/pipeline/04_generation/draft_email.ai.test.ts src/sprintlead/agency-agents.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",

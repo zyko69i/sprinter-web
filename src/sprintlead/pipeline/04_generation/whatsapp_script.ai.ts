@@ -6,7 +6,7 @@ export function draftWhatsapp(ctx: DraftContext): Draft {
   const hook = top ? top.label.toLowerCase() : "votre activité locale";
   const body = [
     `Bonjour, je me permets un message court pour ${company.name}.`,
-    `On aide les entreprises de ${company.trade} à ${company.city} sur un point précis : ${mission.offer}`,
+    `Je vous contacte pour vous proposer : ${mission.offer}`,
     top
       ? `Le signal qui m'a fait écrire : ${hook}. ${top.detail}`
       : `Je ne voulais pas vous déranger plus longtemps que ça.`,
