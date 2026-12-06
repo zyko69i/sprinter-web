@@ -87,7 +87,7 @@ function openClawOrigin(address: string): string {
 
 export type TailscaleMachine = { name: string; address: string };
 
-function machinesFrom(body: unknown): TailscaleMachine[] {
+function machinesFrom(body: unknown): { online: TailscaleMachine[]; offline: number } {
   const devices = (body as { devices?: Record<string, unknown>[] }).devices ?? [];
   const ranked = devices.flatMap((device) => {
     const raw = String(device.dnsName || device.name || "")
@@ -96,10 +96,20 @@ function machinesFrom(body: unknown): TailscaleMachine[] {
     if (!raw.endsWith(".ts.net")) return [];
     const os = String(device.os || "").toLowerCase();
     const phone = os === "ios" || os === "android";
-    return [{ name: String(device.hostname || raw.split(".")[0]), address: `https://${raw}`, phone }];
+    return [
+      {
+        name: String(device.hostname || raw.split(".")[0]),
+        address: `https://${raw}`,
+        phone,
+        online: device.online === true,
+      },
+    ];
   });
   ranked.sort((a, b) => Number(a.phone) - Number(b.phone));
-  return ranked.map(({ name, address }) => ({ name, address }));
+  return {
+    online: ranked.filter((item) => item.online).map(({ name, address }) => ({ name, address })),
+    offline: ranked.filter((item) => !item.online).length,
+  };
 }
 
 async function verifyTailscale(secret: string): Promise<{ greeting: string; machines: TailscaleMachine[] }> {
@@ -123,7 +133,16 @@ async function verifyTailscale(secret: string): Promise<{ greeting: string; mach
     throw new Error("Tailscale a refusé la clé. Créez un nouveau jeton d'accès API, pas une clé d'appareil.");
   }
   if (!response.ok) throw new Error("Tailscale n'a pas répondu.");
-  return { greeting: "Tailscale répond.", machines: machinesFrom(await response.json()) };
+  const listed = machinesFrom(await response.json());
+  if (listed.online.length === 0) {
+    const detail = listed.offline > 0 ? " Les appareils connus sont éteints." : "";
+    return { greeting: `Aucun appareil en ligne.${detail}`, machines: [] };
+  }
+  const count = listed.online.length;
+  return {
+    greeting: count === 1 ? "1 appareil en ligne." : `${count} appareils en ligne.`,
+    machines: listed.online,
+  };
 }
 
 export async function tailscaleMachines(): Promise<TailscaleMachine[]> {

@@ -43,7 +43,22 @@ export function KeyBox() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(true);
-  const active = rows.some((row) => row.status === "active");
+  const selected = rows.filter((row) => row.provider === provider && row.status === "active");
+  const tailscaleUp = selected.some(
+    (row) => (row.greeting ?? "").includes("en ligne") && !(row.greeting ?? "").startsWith("Aucun"),
+  );
+  const lightOn = !checking && (provider === "tailscale" ? tailscaleUp : selected.length > 0);
+  const lightText = checking
+    ? "Vérification…"
+    : provider === "tailscale"
+      ? selected[0]?.greeting && selected[0].greeting.startsWith("Aucun")
+        ? selected[0].greeting
+        : lightOn
+          ? (selected[0]?.greeting ?? "En ligne.")
+          : "Pas en ligne."
+      : lightOn
+        ? "Activée."
+        : "Pas activée.";
 
   useEffect(() => {
     let alive = true;
@@ -111,8 +126,8 @@ export function KeyBox() {
         Choisissez le fournisseur, puis collez la clé. Agnès, NVIDIA, Grok et OpenAI peuvent préparer les textes. La discussion directe est disponible pour Agnès et NVIDIA. OpenClaw reste sur votre ordinateur : il faut son adresse Tailscale.
       </p>
       <p className="mt-4 flex items-center gap-2 text-sm text-ink">
-        <Light on={!checking && active} />
-        {checking ? "Vérification…" : active ? "Activée." : "Pas activée."}
+        <Light on={lightOn} />
+        {lightText}
       </p>
       <form onSubmit={(event) => void onSave(event)} className="mt-4 grid gap-3">
         <select
@@ -135,10 +150,9 @@ export function KeyBox() {
               </a>{" "}
               de Tailscale.
             </li>
-            <li>Si Tailscale demande un appareil, choisissez l'ordinateur où OpenClaw est installé. Pas le téléphone.</li>
-            <li>Créez un jeton d'accès API. Pas « Generate auth key ».</li>
-            <li>Copiez celui qui commence par tskey-api-.</li>
-            <li>Collez-le ici. S'il passe, l'adresse de l'ordinateur se remplit pour OpenClaw.</li>
+            <li>Créez un jeton d'accès API (« Generate access token »). Pas « Generate auth key ».</li>
+            <li>Copiez celui qui commence par tskey-api-. Une clé tskey-auth- ajoute un appareil, elle ne connecte pas l'API.</li>
+            <li>Collez-le ici. Le voyant ne passe au vert que si un appareil est vraiment en ligne.</li>
           </ol>
         ) : null}
         {provider === "openclaw" ? (
