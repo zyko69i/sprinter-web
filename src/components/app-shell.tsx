@@ -5,8 +5,8 @@ import { useWorkspace } from "@/sprintlead/sprint-context";
 const NAV = [
   { to: "/", label: "Accueil" },
   { to: "/discussion", label: "Discussion" },
-  { to: "/companies", label: "Maisons" },
-  { to: "/approaches", label: "Lettres" },
+  { to: "/companies", label: "Entreprises" },
+  { to: "/approaches", label: "Messages" },
   { to: "/radar", label: "Suivi" },
 ] as const;
 
