@@ -168,7 +168,7 @@ export function ApportsPage() {
               return (
                 <li key={report.id} className="py-4">
                   <p className="text-sm text-muted">
-                    {agent?.name ?? report.agentId} · {agencyKindLabel(report.kind)}
+                    {agent?.name ?? report.agentId}{report.sourceAgentId ? ` · Bot OpenClaw : ${report.sourceAgentId}` : ""} · {agencyKindLabel(report.kind)}
                     {report.status === "hypothesis" ? <span className="text-copper"> · hypothèse</span> : ""}
                     {source ? ` · ${host} · ${formatWhen(source.checkedAt)}` : ""}
                   </p>

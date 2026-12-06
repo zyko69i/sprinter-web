@@ -41,9 +41,9 @@ export async function saveAgencyReports(input: unknown[]): Promise<{ saved: numb
     const existing = await sql<{ id: string }>`select id from sprint_agency_reports where id = ${report.id}`;
     if (existing.length > 0) continue;
     await sql`insert into sprint_agency_reports
-      (id, agent_id, kind, title, summary, status, sources, company)
+      (id, agent_id, source_agent_id, kind, title, summary, status, sources, company)
       values (
-        ${report.id}, ${report.agentId}, ${report.kind}, ${report.title}, ${report.summary}, ${report.status},
+        ${report.id}, ${report.agentId}, ${report.sourceAgentId ?? null}, ${report.kind}, ${report.title}, ${report.summary}, ${report.status},
         ${JSON.stringify(report.sources)}::jsonb, ${report.company ? JSON.stringify(report.company) : null}::jsonb
       )`;
     saved += 1;
@@ -88,6 +88,7 @@ export async function listReports(): Promise<AgencyReport[]> {
   const rows = await sql<{
     id: string;
     agent_id: string;
+    source_agent_id: string | null;
     kind: AgencyReport["kind"];
     title: string;
     summary: string;
@@ -95,11 +96,12 @@ export async function listReports(): Promise<AgencyReport[]> {
     sources: unknown;
     company: unknown;
     received_at: unknown;
-  }>`select id, agent_id, kind, title, summary, status, sources, company, received_at
+  }>`select id, agent_id, source_agent_id, kind, title, summary, status, sources, company, received_at
      from sprint_agency_reports order by received_at desc limit 50`;
   return rows.map((row) => ({
     id: row.id,
     agentId: row.agent_id,
+    ...(row.source_agent_id ? { sourceAgentId: row.source_agent_id } : {}),
     kind: row.kind,
     title: row.title,
     summary: row.summary,

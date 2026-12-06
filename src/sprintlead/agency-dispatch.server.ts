@@ -23,6 +23,7 @@ const REPORT_TOOL = {
             additionalProperties: false,
             properties: {
               agentId: { type: "string", enum: AGENCY_AGENTS.map((agent) => agent.id) },
+              sourceAgentId: { type: "string", minLength: 1, maxLength: 80 },
               kind: { type: "string", enum: ["market", "prospect", "audit", "product", "offer", "alert", "technical"] },
               title: { type: "string" },
               summary: { type: "string" },
@@ -59,7 +60,7 @@ const REPORT_TOOL = {
                 ],
               },
             },
-            required: ["agentId", "kind", "title", "summary", "status", "sources"],
+            required: ["agentId", "sourceAgentId", "kind", "title", "summary", "status", "sources"],
           },
         },
       },
@@ -103,13 +104,35 @@ function missionBrief(mission: Mission, run: MissionRun): string {
   });
 }
 
-function systemPrompt(): string {
+async function discoverConfiguredAgents(config: OpenClawConfig): Promise<string[]> {
+  const response = await fetch(`${config.base_url.replace(/\/$/, "")}/v1/models`, {
+    headers: { Authorization: `Bearer ${config.secret}` },
+    signal: AbortSignal.timeout(12_000),
+    redirect: "manual",
+  });
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("OpenClaw a refusé la clé pendant la découverte des bots.");
+  }
+  if (!response.ok) {
+    throw new Error(`Impossible de découvrir les bots OpenClaw (HTTP ${response.status}).`);
+  }
+  const body = await response.json() as { data?: { id?: string }[] };
+  const ids = (body.data ?? [])
+    .map((item) => item.id ?? "")
+    .filter((id) => id.startsWith("openclaw/") && id !== "openclaw/default")
+    .map((id) => id.slice("openclaw/".length));
+  return [...new Set(ids)].filter(Boolean);
+}
+
+function systemPrompt(availableAgentIds: string[]): string {
   return [
-    "Tu es OpenClaw, coordinateur de l'agence SprintLead. Tu dois réellement déléguer le travail à six sous-agents indépendants avec l'outil natif sessions_spawn, un par spécialité ci-dessous.",
-    "Lance les six sous-agents en parallèle avec des taskName distincts : prospecting, qualification, enrichment, commercial, radar, quality-control. Donne à chacun le brief complet, son rôle, ses livrables et les règles de preuve.",
-    "Attends réellement les six résultats avec sessions_yield (ou le mécanisme natif de fin de sous-agents disponible) avant de produire le lot de rapports.",
-    "N'invente jamais des résultats pour combler un sous-agent manquant. Si sessions_spawn, l'accès web ou l'attente des sous-agents n'est pas disponible, explique précisément le blocage et ne fabrique pas de rapports.",
-    "Une fois les six résultats reçus, appelle l'outil client submit_agency_reports une seule fois avec exactement six rapports, un par agentId. Sources obligatoires : URL réellement consultée + checkedAt ISO. Le contrôle qualité doit signaler les limites et doublons. Le radar doit signaler quand aucune évolution récente n'a pu être vérifiée.",
+    `Identifiants des agents actuellement exposés par la passerelle OpenClaw : ${availableAgentIds.join(", ")}.`,
+    "Tu es OpenClaw, coordinateur de SprintLead. Utilise exclusivement les agents déjà configurés ; ne crée, installe ou configure jamais de nouvel agent.",
+    "Commence par appeler agents_list pour découvrir les agentId existants et autorisés. N'invente aucun identifiant.",
+    "Associe les six spécialités à six agents existants distincts en t'appuyant sur leurs identifiants et descriptions disponibles. Si une correspondance fiable manque, arrête-toi et explique le blocage : aucun nouvel agent et aucun rapport fictif.",
+    "Lance chaque agent existant avec sessions_spawn en passant son agentId exact, un label distinct et le brief complet. Attends réellement les six résultats via sessions_yield ou agents_wait.",
+    "N'invente jamais des résultats pour combler un sous-agent manquant. Si agents_list, sessions_spawn, l'accès web ou l'attente des sous-agents n'est pas disponible, explique précisément le blocage et ne fabrique pas de rapports.",
+    "Une fois les six résultats reçus, appelle submit_agency_reports une seule fois avec exactement six rapports. agentId contient la spécialité SprintLead ; sourceAgentId contient l'identifiant réel du bot OpenClaw ayant exécuté le rôle. Sources obligatoires : URL réellement consultée + checkedAt ISO. Le contrôle qualité signale les limites et doublons ; le radar signale quand aucune évolution récente n'a pu être vérifiée.",
     "Rôles : prospecting = trouver des entreprises pertinentes et leurs sources ; qualification = noter l'adéquation et justifier ; enrichment = compléter uniquement avec des faits vérifiables ; commercial = préparer des idées de messages sans envoi ; radar = changements/opportunités récentes ; quality-control = contrôler les preuves, doublons et contradictions.",
     "Si une spécialité ne peut pas produire un fait, elle peut rendre un rapport d'hypothèse, mais doit quand même citer une page publique réellement consultée et expliquer la limite.",
   ].join("\n");
@@ -177,9 +200,14 @@ export async function dispatchMissionToOpenClaw(
     throw new Error("Aucune configuration OpenClaw active n'a été trouvée dans SprintLead. Ouvre la rubrique Clés et vérifie l'état de la connexion existante.");
   }
 
+  const availableAgentIds = await discoverConfiguredAgents(config);
+  if (availableAgentIds.length < 6) {
+    throw new Error(`OpenClaw expose seulement ${availableAgentIds.length} agent(s) configuré(s) hors agent par défaut. Six bots existants distincts sont nécessaires ; aucun agent n'a été créé.`);
+  }
+
   const brief = missionBrief(mission, run);
   const messages: Array<Record<string, unknown>> = [
-    { role: "system", content: systemPrompt() },
+    { role: "system", content: systemPrompt(availableAgentIds) },
     {
       role: "user",
       content: [
@@ -227,6 +255,15 @@ export async function dispatchMissionToOpenClaw(
     );
     if (new Set(returnedIds).size !== 6 || expectedIds.some((id) => !returnedIds.includes(id))) {
       throw new Error("OpenClaw n'a pas remis un rapport distinct pour chacun des six spécialistes.");
+    }
+    const sourceAgentIds = reports.map((report) =>
+      report && typeof report === "object" ? String((report as { sourceAgentId?: unknown }).sourceAgentId ?? "") : "",
+    );
+    if (
+      sourceAgentIds.some((id) => !id || !availableAgentIds.includes(id)) ||
+      new Set(sourceAgentIds).size !== 6
+    ) {
+      throw new Error("Les six rapports doivent provenir de six bots OpenClaw découverts sur la passerelle et distincts. Aucun rapport n'a été enregistré.");
     }
     const result = await saveAgencyReports(reports);
     saved += result.saved;
