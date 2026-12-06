@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui";
-import { listDesk, sendDesk } from "@/sprintlead/api";
+import { listChat, sendChat } from "@/sprintlead/api";
 
-type Line = { id: string; speaker: string; body: string };
+type Line = { id: string; role: "user" | "assistant"; body: string };
+type Brain = "agnes" | "nvidia";
 
 export function DiscussionPage() {
+  const [brain, setBrain] = useState<Brain>("agnes");
   const [lines, setLines] = useState<Line[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -12,7 +14,7 @@ export function DiscussionPage() {
 
   useEffect(() => {
     let alive = true;
-    listDesk()
+    listChat({ data: brain })
       .then((next) => {
         if (alive) setLines(next);
       })
@@ -22,14 +24,14 @@ export function DiscussionPage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [brain]);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      setLines(await sendDesk({ data: { text } }));
+      setLines(await sendChat({ data: { brain, text } }));
       setText("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Pas de réponse.");
@@ -39,31 +41,45 @@ export function DiscussionPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-16 md:px-10">
-      <p className="text-[11px] tracking-[0.22em] text-muted uppercase">Agnès et NVIDIA</p>
-      <h1 className="mt-4 font-display text-6xl leading-[0.9] text-ink md:text-7xl">La même table.</h1>
-      <p className="mt-6 max-w-md text-sm leading-relaxed text-muted">
-        L'une lit ce que l'autre vient de dire. Elles ne répètent pas.
-      </p>
-      <div className="mt-16 border-t border-line">
-        {lines.map((line) => (
-          <article key={line.id} className="border-b border-line py-8">
-            <p className="text-[11px] tracking-[0.22em] text-muted uppercase">{line.speaker}</p>
-            <p className="mt-3 max-w-xl font-display text-2xl leading-snug whitespace-pre-wrap text-ink">{line.body}</p>
-          </article>
+    <main className="mx-auto flex min-h-[70vh] w-full max-w-3xl flex-col px-4 py-8">
+      <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">Discussion</p>
+      <h1 className="mt-2 font-display text-4xl text-ink">Parler au cerveau.</h1>
+      <div className="mt-6 flex gap-2">
+        {(["agnes", "nvidia"] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setBrain(item)}
+            className={`min-h-11 rounded-full px-4 text-sm ${brain === item ? "bg-ink text-paper" : "border border-line bg-surface text-ink"}`}
+          >
+            {item === "agnes" ? "Agnès" : "NVIDIA"}
+          </button>
         ))}
       </div>
-      <form onSubmit={(event) => void onSubmit(event)} className="mt-12 grid max-w-xl gap-8">
+      <div className="mt-6 flex flex-1 flex-col gap-3">
+        {lines.length === 0 ? <p className="text-sm text-muted">Écrivez. Le cerveau répond, il n'invente pas le dossier.</p> : null}
+        {lines.map((line) => (
+          <p
+            key={line.id}
+            className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+              line.role === "user" ? "ml-auto bg-ink text-paper" : "bg-surface text-ink"
+            }`}
+          >
+            {line.body}
+          </p>
+        ))}
+      </div>
+      <form onSubmit={(event) => void onSubmit(event)} className="mt-6 grid gap-3">
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
           rows={3}
-          placeholder="Écrire"
-          className="w-full resize-y border-0 border-b border-ink bg-transparent py-3 text-lg text-ink outline-none"
+          placeholder="Votre message"
+          className="min-h-24 w-full resize-y rounded-2xl border border-line bg-paper px-3 py-3 text-base text-ink outline-none focus:border-ink"
         />
-        {error ? <p className="text-sm text-ink">{error}</p> : null}
+        {error ? <p className="text-sm text-copper">{error}</p> : null}
         <Button type="submit" disabled={busy || text.trim().length === 0}>
-          {busy ? "Elles lisent" : "Envoyer"}
+          {busy ? "Réponse…" : "Envoyer"}
         </Button>
       </form>
     </main>

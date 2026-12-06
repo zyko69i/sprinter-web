@@ -38,7 +38,8 @@ export function KeyBox() {
   const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [, setChecking] = useState(true);
+  const [checking, setChecking] = useState(true);
+  const active = rows.some((row) => row.status === "active");
 
   useEffect(() => {
     let alive = true;
@@ -91,12 +92,16 @@ export function KeyBox() {
 
   return (
     <section>
-      <p className="text-[11px] tracking-[0.22em] text-muted uppercase">Clés</p>
-      <h2 className="mt-3 font-display text-4xl text-ink">Agnès. NVIDIA.</h2>
+      <p className="text-sm text-muted">Pour commencer</p>
+      <h2 className="mt-2 font-display text-3xl text-ink">Collez une clé.</h2>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
         Choisissez le nom, puis collez la clé. Agnès et NVIDIA répondent ici. OpenClaw reste sur votre ordinateur : il faut son adresse Tailscale. Sans clé, la recherche fonctionne quand même.
       </p>
-      <form onSubmit={(event) => void onSave(event)} className="mt-8 grid gap-3">
+      <p className="mt-4 flex items-center gap-2 text-sm text-ink">
+        <Light on={!checking && active} />
+        {checking ? "Vérification…" : active ? "Activée." : "Pas activée."}
+      </p>
+      <form onSubmit={(event) => void onSave(event)} className="mt-4 grid gap-3">
         <select
           value={provider}
           onChange={(event) => setProvider(event.target.value as (typeof NAMES)[number]["id"])}

@@ -1,13 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { Building2, House, Mail, MessageCircle, RefreshCw } from "lucide-react";
 import { cn } from "./cn";
 import { useWorkspace } from "@/sprintlead/sprint-context";
 
 const NAV = [
-  { to: "/", label: "Accueil" },
-  { to: "/discussion", label: "Discussion" },
-  { to: "/companies", label: "Entreprises" },
-  { to: "/approaches", label: "Messages" },
-  { to: "/radar", label: "Suivi" },
+  { to: "/", label: "Accueil", icon: House },
+  { to: "/discussion", label: "Discussion", icon: MessageCircle },
+  { to: "/companies", label: "Entreprises", icon: Building2 },
+  { to: "/approaches", label: "Messages", icon: Mail },
+  { to: "/radar", label: "Suivi", icon: RefreshCw },
 ] as const;
 
 function isCurrent(path: string, to: string) {
@@ -24,13 +25,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-paper md:grid md:grid-cols-[232px_minmax(0,1fr)]">
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
-        <div className="flex items-baseline justify-between px-6 py-6 md:px-8">
-          <Link to="/" className="font-display text-4xl tracking-tight text-ink">
-            Sprintlead
+        <div className="flex items-baseline justify-between px-4 py-4 md:px-5">
+          <Link to="/" className="font-display text-3xl tracking-tight text-ink">
+            Sprint<span className="text-copper">lead</span>
           </Link>
         </div>
-        <nav aria-label="Sections" className="flex flex-wrap gap-x-5 gap-y-2 px-6 pb-6 md:flex-col md:px-8">
+        <nav
+          aria-label="Sections"
+          className="flex flex-wrap gap-1 px-3 pb-3 md:flex-col md:px-3 md:pb-4"
+        >
           {NAV.map((item) => {
+            const Icon = item.icon;
             const current = isCurrent(path, item.to);
             return (
               <Link
@@ -38,10 +43,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 to={item.to}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "text-[11px] tracking-[0.22em] uppercase",
-                  current ? "text-ink underline underline-offset-8" : "text-muted",
+                  "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm md:w-full md:rounded-xl",
+                  current ? "bg-ink text-paper" : "text-ink hover:bg-copper-soft",
                 )}
               >
+                <Icon className="size-4" aria-hidden="true" />
                 {item.label}
               </Link>
             );

@@ -29,10 +29,11 @@ export function MissionsPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8 md:py-14">
       <Chantier />
-      <div className="mt-28 border-t border-line pt-16">
+      <div className="mt-16">
         <KeyBox />
       </div>
-      <div className="mt-24">
+      <div className="mt-12">
+      {!loading && !mission ? <Start /> : null}
       {mission ? (
         <Continue mission={mission} run={run} approvals={approvals} />
       ) : null}

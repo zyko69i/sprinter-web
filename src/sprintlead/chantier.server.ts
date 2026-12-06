@@ -210,14 +210,16 @@ export async function runChantier(input: { trade: string; city: string; offer: s
     `Offre : ${offer}.`,
     `${crossed.keptCount} entreprise${crossed.keptCount > 1 ? "s" : ""} sans site public. ${crossed.removedCount} retirée${crossed.removedCount > 1 ? "s" : ""} parce qu'un site existe déjà.`,
     "Les ouvriers ont croisé le registre, l'adresse et OpenStreetMap. Les cerveaux composent seulement à partir de ça.",
-    agnes ? "Agnès a composé à partir de ces notes." : "Agnès n'était pas connectée.",
-    nvidia ? "NVIDIA a composé à partir de ces notes." : "NVIDIA n'était pas connecté.",
+    agnes ? "Agnès a composé à partir de ces notes." : "",
+    nvidia ? "NVIDIA a composé à partir de ces notes." : "",
     "Rien n'a été inventé. Rien n'a été envoyé.",
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const rows: ChantierReturn[] = [
     { author: "nexus", title: "Rapport", body: nexus, source: null },
-    { author: "agnes", title: "Agnès", body: agnes ?? "Pas connectée.", source: agnes ? "Clé Agnès" : null },
-    { author: "nvidia", title: "NVIDIA", body: nvidia ?? "Pas connecté.", source: nvidia ? "Clé NVIDIA" : null },
+    ...(agnes ? [{ author: "agnes", title: "Agnès", body: agnes, source: "Clé Agnès" }] : []),
+    ...(nvidia ? [{ author: "nvidia", title: "NVIDIA", body: nvidia, source: "Clé NVIDIA" }] : []),
     {
       author: "adresse",
       title: "Adresse",
