@@ -283,7 +283,7 @@ export async function listModels(): Promise<StoredModel[]> {
     provider: row.provider,
     model: row.model,
     hint: row.hint,
-    isDefault: row.is_default && row.provider !== "tailscale",
+    isDefault: row.is_default && row.status === "active" && row.provider !== "tailscale",
     status: row.status === "active" ? "active" : "inactive",
     greeting: row.greeting,
   }));
@@ -315,7 +315,7 @@ export async function saveModel(input: { secret: string; provider: ServiceName; 
   const existing = await sql<{ id: string }>`select id from sprint_models`;
   if (existing.length >= 8) throw new Error("Huit clés au plus.");
   const defaults = await sql<{ id: string }>`
-    select id from sprint_models where is_default = true and provider <> 'tailscale'`;
+    select id from sprint_models where is_default = true and status = 'active' and provider <> 'tailscale'`;
   const makeDefault = found.provider !== "tailscale" && defaults.length === 0;
   if (makeDefault) await sql`update sprint_models set is_default = false`;
   const id = `md_${crypto.randomUUID().slice(0, 8)}`;
@@ -399,9 +399,12 @@ export async function deleteModel(id: string): Promise<void> {
   if (!/^md_[a-z0-9]+$/i.test(id)) throw new Error("Modèle inconnu.");
   const sql = await getSql();
   await sql`delete from sprint_models where id = ${id}`;
-  const left = await sql<{ id: string }>`select id from sprint_models where is_default = true`;
+  const left = await sql<{ id: string }>`
+    select id from sprint_models where is_default = true and status = 'active' and provider <> 'tailscale'`;
   if (left.length === 0) {
-    const first = await sql<{ id: string }>`select id from sprint_models where provider <> 'tailscale' order by created_at limit 1`;
+    await sql`update sprint_models set is_default = false`;
+    const first = await sql<{ id: string }>`
+      select id from sprint_models where status = 'active' and provider <> 'tailscale' order by created_at limit 1`;
     if (first[0]) await sql`update sprint_models set is_default = true where id = ${first[0].id}`;
   }
 }
