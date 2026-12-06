@@ -15,7 +15,7 @@ export const Route = createRootRoute({
         name: "description",
         content: "Trouvez des entreprises, préparez le message, vous décidez de l'envoi.",
       },
-      { name: "theme-color", content: "#9A3412" },
+      { name: "theme-color", content: "#f6f3ee" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -24,7 +24,7 @@ export const Route = createRootRoute({
       { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,640&family=Outfit:wght@400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500&display=swap",
       },
     ],
   }),

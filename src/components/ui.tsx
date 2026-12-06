@@ -10,11 +10,11 @@ export function Button({ variant = "primary", className, type = "button", ...pro
     <button
       type={type}
       className={cn(
-        "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition-opacity disabled:opacity-40",
-        variant === "primary" && "bg-copper text-paper hover:opacity-90",
+        "inline-flex min-h-12 items-center justify-center gap-2 px-8 text-[11px] font-medium tracking-[0.22em] uppercase transition-opacity disabled:opacity-40",
+        variant === "primary" && "bg-ink text-paper hover:opacity-90",
         variant === "ink" && "bg-ink text-paper hover:opacity-90",
-        variant === "line" && "border border-line bg-surface text-ink hover:border-ink",
-        variant === "ghost" && "text-ink hover:bg-copper-soft",
+        variant === "line" && "border border-ink bg-transparent text-ink",
+        variant === "ghost" && "text-ink underline underline-offset-4",
         className,
       )}
       {...props}

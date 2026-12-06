@@ -2,25 +2,24 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui";
 import { latestChantier, phraseQuestion, runChantier } from "@/sprintlead/api";
 import { PLAYBOOKS } from "@/sprintlead/catalog";
-import type { ChantierBoard, ChantierReturn } from "@/sprintlead/chantier.server";
+import type { ChantierBoard } from "@/sprintlead/chantier.server";
 
 const FIELD =
-  "min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-base text-ink outline-none focus:border-ink";
+  "w-full border-0 border-b border-ink bg-transparent py-3 text-lg text-ink outline-none placeholder:text-muted";
 
 type Step = "offer" | "trade" | "city" | "done";
 type Line = { role: "ai" | "user"; body: string };
 
-function Card({ item, wide }: { item: ChantierReturn; wide?: boolean }) {
+function Lines({ body }: { body: string }) {
+  const rows = body.split("\n").map((line) => line.trim()).filter(Boolean);
   return (
-    <article className={`rounded-2xl border border-line bg-surface p-5 ${wide ? "md:col-span-2" : ""}`}>
-      <p className="text-xs font-medium tracking-[0.16em] text-muted uppercase">{item.title}</p>
-      <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-ink">{item.body}</p>
-      {item.source ? (
-        <a href={item.source} className="mt-3 inline-block text-sm text-ink underline underline-offset-4">
-          Source
-        </a>
-      ) : null}
-    </article>
+    <ul className="mt-6 border-t border-line">
+      {rows.map((line) => (
+        <li key={line} className="border-b border-line py-5 text-sm leading-relaxed tracking-wide text-ink">
+          {line}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -112,27 +111,41 @@ export function Chantier() {
     }
   }
 
+  function back() {
+    if (step === "trade") {
+      setStep("offer");
+      setDraft(offer);
+      setLines((prev) => prev.slice(0, 1));
+    } else if (step === "city") {
+      setStep("trade");
+      setLines((prev) => prev.slice(0, -2));
+    } else if (step === "done") {
+      setStep("city");
+      setBoard(null);
+      setLines((prev) => prev.slice(0, -2));
+    }
+  }
+
   const nexus = board?.returns.find((item) => item.author === "nexus");
   const cards = board?.returns.filter((item) => item.author !== "nexus") ?? [];
 
+  const last = [...lines].reverse().find((line) => line.role === "ai")?.body ?? "";
+  const question = step === "done" ? "Le rapport." : last;
+  const known = [offer, step === "city" || step === "done" ? trade : ""].filter(Boolean).join("  ·  ");
+
   return (
     <section>
-      <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">Pour commencer</p>
-      <h2 className="mt-3 font-display text-4xl text-ink">L'IA pose les questions.</h2>
-      <div className="mt-6 flex flex-col gap-3">
-        {lines.map((line, index) => (
-          <p
-            key={`${line.role}-${index}`}
-            className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-              line.role === "user" ? "ml-auto bg-ink text-paper" : "bg-surface text-ink"
-            }`}
-          >
-            {line.body}
-          </p>
-        ))}
-      </div>
+      {step !== "offer" ? (
+        <button type="button" onClick={back} className="text-[11px] tracking-[0.22em] text-ink uppercase">
+          Retour
+        </button>
+      ) : (
+        <p className="text-[11px] tracking-[0.22em] text-muted uppercase">01</p>
+      )}
+      {known ? <p className="mt-8 text-[11px] tracking-[0.18em] text-muted uppercase">{known}</p> : null}
+      <h2 className="mt-4 max-w-3xl font-display text-5xl leading-[0.95] text-ink md:text-7xl">{question}</h2>
       {step !== "done" ? (
-        <form onSubmit={(event) => void onSubmit(event)} className="mt-4 grid max-w-xl gap-3">
+        <form onSubmit={(event) => void onSubmit(event)} className="mt-12 grid max-w-xl gap-8">
           {step === "trade" ? (
             <select value={trade} onChange={(event) => setTrade(event.target.value)} className={FIELD}>
               {PLAYBOOKS.map((item) => (
@@ -148,29 +161,30 @@ export function Chantier() {
               className={FIELD}
             />
           )}
-          {error ? <p className="text-sm text-copper">{error}</p> : null}
+          {error ? <p className="text-sm text-ink">{error}</p> : null}
           <Button type="submit" disabled={busy}>
-            {busy ? "Un instant…" : step === "city" ? "Lancer les ouvriers" : "Répondre"}
+            {busy ? "Un instant" : step === "city" ? "Lancer" : "Continuer"}
           </Button>
         </form>
-      ) : (
-        <button
-          type="button"
-          className="mt-4 text-sm text-ink underline underline-offset-4"
-          onClick={() => {
-            setStep("offer");
-            setBoard(null);
-            setLines([{ role: "ai", body: "Qu'est-ce que vous vendez ?" }]);
-          }}
-        >
-          Recommencer
-        </button>
-      )}
+      ) : null}
       {nexus ? (
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
-          <Card item={{ ...nexus, title: "Nexus — résumé" }} wide />
+        <div className="mt-24">
+          <p className="text-[11px] tracking-[0.22em] text-muted uppercase">Nexus</p>
+          <p className="mt-6 max-w-2xl font-display text-3xl leading-snug whitespace-pre-wrap text-ink md:text-4xl">
+            {nexus.body}
+          </p>
           {cards.map((item) => (
-            <Card key={item.author} item={item} />
+            <section key={item.author} className="mt-16">
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="font-display text-3xl text-ink">{item.title}</h3>
+                {item.source ? (
+                  <a href={item.source} className="text-[11px] tracking-[0.18em] text-muted uppercase">
+                    Source
+                  </a>
+                ) : null}
+              </div>
+              <Lines body={item.body} />
+            </section>
           ))}
         </div>
       ) : null}
