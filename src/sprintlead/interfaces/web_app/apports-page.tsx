@@ -61,7 +61,7 @@ export function ApportsPage() {
       <PageIntro
         kicker="Équipe IA · OpenClaw"
         title="Les spécialistes et leurs rapports."
-        lede="Les rôles spécialisés sont présentés ici. OpenClaw peut être connecté séparément et les agents externes peuvent déposer leurs rapports ; SprintLead ne les crée ni ne les lance automatiquement. Un agent n'est considéré comme ayant contribué qu'après réception d'un rapport."
+        lede="Lancez l'équipe depuis une mission. OpenClaw doit déléguer les six tâches et rapporter leurs résultats sourcés. Un spécialiste n'est considéré comme ayant contribué qu'après réception d'un rapport."
       />
 
       <section className="mt-8">
@@ -140,12 +140,12 @@ export function ApportsPage() {
       {armed === false ? (
         <p className="mt-6 text-sm text-ink">
           <Link to="/" className="underline underline-offset-4">Retour à l'accueil</Link>
-          . La réception des rapports externes n'est pas activée : configurez AGENCY_INTAKE_SECRET sur l'hébergement.
+          . La réception des rapports externes n'est pas activée. Le lancement OpenClaw ci-dessus enregistre ses rapports directement ; AGENCY_INTAKE_SECRET ne sert qu'aux agents externes.
         </p>
       ) : null}
       {armed === true ? (
         <p className="mt-6 text-sm text-muted">
-          Réception activée. Les agents déposent leurs rapports sur /api/agency/intake avec l'en-tête Authorization: Bearer.
+          Réception externe activée via /api/agency/intake. Le lancement interne OpenClaw enregistre ses rapports par le canal sécurisé de SprintLead.
         </p>
       ) : null}
       {error ? <p className="mt-4 text-sm text-copper">{error}</p> : null}
