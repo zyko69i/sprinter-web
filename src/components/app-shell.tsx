@@ -26,42 +26,4 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-paper md:grid md:grid-cols-[232px_minmax(0,1fr)]">
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
-        <div className="flex items-baseline justify-between px-4 py-4 md:px-5">
-          <Link to="/" className="font-display text-3xl tracking-tight text-ink">
-            Sprint<span className="text-copper">lead</span>
-          </Link>
-        </div>
-        <nav
-          aria-label="Sections"
-          className="flex flex-wrap gap-1 px-3 pb-3 md:flex-col md:px-3 md:pb-4"
-        >
-          {NAV.map((item) => {
-            const Icon = item.icon;
-            const current = isCurrent(path, item.to);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm md:w-full md:rounded-xl",
-                  current ? "bg-ink text-paper" : "text-ink hover:bg-copper-soft",
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-        {missionName ? (
-          <div className="hidden border-t border-line px-5 py-5 md:block">
-            <p className="text-xs tracking-widest text-muted uppercase">Mission en cours</p>
-            <p className="mt-2 text-sm leading-snug text-ink">{missionName}</p>
-          </div>
-        ) : null}
-      </aside>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
+        <div claMÍ”ô‰™±•à¥Ñ•µÌµ‰…Í•±¥¹”©ÕÍÑ¥™äµ‰•ÑÝ••¸Áà´ÐÁä´ÐµéÁà´Ôˆø(€€€€€€€€€€ñ1¥¹¬Ñ¼ôˆ¼ˆ±…ÍÍ9…µ”ô‰™½¹Ðµ‘¥ÍÁ±…äÑ•áÐ´Íá°ÑÉ…­¥¹œµÑ¥¡ÐÑ•áÐµ¥¹¬ˆø(€€€€€€€€€€€MÁÉ¥¹ÐñÍÁ…¸±…ÍÍ9…µ”ô‰Ñ•áÐµ½ÁÁ•Èˆù±•…ð½ÍÁ…¸ø(€€€€€€€€€€ð½1¥¹¬ø(€€€€€€€€ð½‘¥Øø(€€€€€€€€ñ¹…Ø(€€€€€€€€€…É¥„µ±…‰•°ô‰M•Ñ¥½¹Ìˆ(€€€€€€€€€±…ÍÍ9…µ”ô‰™±•à™±•àµÝÉ…À…À´ÄÁà´ÌÁˆ´Ìµé™±•àµ½°µéáÀ´ÌµéÁˆ´Ðˆ(€€€€€€€€ø(€€€€€€€€€í9X¹µ…À ¡¥Ñ•´¤€ôøì(€€€€€€€€€€€½¹ÍÐ%½¸€ô¥Ñ•´¹¥½¸ì(€€€€€€€€€€€½¹ÍÐÕÉÉ•¹Ð€ô¥ÍÕÉÉ•¹Ð¡Á…Ñ °¥Ñ•´¹Ñ¼¤ì(€€€€€€€€€€€É•ÑÕÉ¸€ (€€€€€€€€€€€€€€ñ1¥¹¬(€€€€€€€€€€€€€€€­•äõí¥Ñ•´¹Ñ½ô(€€€€€€€€€€€€€€€Ñ¼õí¥Ñ•´¹Ñ½ô(€€€€€€€€€€€€€€€…É¥„µÕÉÉ•¹ÐõíÕÉÉ•¹Ð€ü€‰Á…”ˆ€èÕ¹‘•™¥¹•‘ô(€€€€€€€€€€€€€€€±…ÍÍ9…µ”õí¸ (€€€€€€€€€€€€€€€€€€‰¥¹±¥¹”µ™±•àµ¥¸µ ´ÄÄÍ¡É¥¹¬´À¥Ñ•µÌµ•¹Ñ•È…À´ÈÉ½Õ¹‘•µ™Õ±°Áà´ÌÑ•áÐµÍ´µéÜµ™Õ±°µéÉ½Õ¹‘•µá°ˆ°(€€€€€€€€€€€€€€€€€ÕÉÉ•¹Ð€ü€‰‰œµ¥¹¬Ñ•áÐµÁ…Á•Èˆ€è€‰Ñ•áÐµ¥¹¬¡½Ù•Èé‰œµ½ÁÁ•ÈµÍ½™Ðˆ°(€€€€€€€€€€€€€€€€¥ô(€€€€€€€€€€€€€€ø(€€€€€€€€€€€€€€€€ñ%½¸±…ÍÍ9…µ”ô‰Í¥é”´Ðˆ…É¥„µ¡¥‘‘•¸ô‰ÑÉÕ”ˆ€¼ø(€€€€€€€€€€€€€€€í¥Ñ•´¹±…‰•±ô(€€€€€€€€€€€€€ð½1¥¹¬ø(€€€€€€€€€€€€€¤ì(€€€€€€€€€ô¥ô(€€€€€€€€ð½¹…Øø(€€€€€€€íµ¥ÍÍ¥½¹9…µ”€ü€ (€€€€€€€€€€ñ‘¥Ø±…ÍÍ9…µ”ô‰¡¥‘‘•¸‰½É‘•ÈµÐ‰½É‘•Èµ±¥¹”Áà´ÔÁä´Ôµé‰±½¬ˆø(€€€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰Ñ•áÐµáÌÑÉ…­¥¹œµÝ¥‘•ÍÐÑ•áÐµµÕÑ•ÕÁÁ•É…Í”ˆù5¥ÍÍ¥½¸•¸½ÕÉÌð½Àø(€€€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰µÐ´ÈÑ•áÐµÍ´±•…‘¥¹œµÍ¹ÕœÑ•áÐµ¥¹¬ˆùíµ¥ÍÍ¥½¹9…µ•ôð½Àø(€€€€€€€€€€ð½‘¥Øø(€€€€€€€€¤€è¹Õ±±ô(€€€€€ð½…Í¥‘”ø(€€€€€€ñ‘¥Ø±…ÍÍ9…µ”ô‰µ¥¸µÜ´Àˆùí¡¥±‘É•¹ôð½‘¥Øø(€€€€ð½‘¥Øø(€¤ì)
