@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Building2, House, Mail, MessageCircle, RefreshCw } from "lucide-react";
+import { Building2, House, Mail, MessageCircle, RefreshCw, Brain } from "lucide-react";
 import { cn } from "./cn";
 import { useWorkspace } from "@/sprintlead/sprint-context";
 
@@ -9,6 +9,7 @@ const NAV = [
   { to: "/companies", label: "Entreprises", icon: Building2 },
   { to: "/approaches", label: "Messages", icon: Mail },
   { to: "/radar", label: "Suivi", icon: RefreshCw },
+  { to: "/nucleus", label: "Noyau", icon: Brain },
 ] as const;
 
 function isCurrent(path: string, to: string) {
