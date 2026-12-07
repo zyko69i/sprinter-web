@@ -12,10 +12,18 @@ interface SystemStat {
 }
 
 interface AgentThought {
-  id: number;
+  id: string;
   timestamp: string;
   type: "decision" | "observation" | "action" | "reflection";
   content: string;
+}
+
+interface DbStatus {
+  status: string;
+  backend: string;
+  location: string;
+  version: string;
+  tables: string[];
 }
 
 export const Route = createFileRoute("/nucleus")({
@@ -26,6 +34,7 @@ export const Route = createFileRoute("/nucleus")({
 function NucleusPage() {
   const [stats, setStats] = useState<SystemStat[]>([]);
   const [thoughts, setThoughts] = useState<AgentThought[]>([]);
+  const [dbStatus, setDbStatus] = useState<DbStatus | null>(null);
   const [uptime, setUptime] = useState("0s");
   const [pulse, setPulse] = useState(0);
 
@@ -36,33 +45,69 @@ function NucleusPage() {
         const seconds = parseInt(prev.replace("s", "")) + 1;
         return `${seconds}s`;
       });
-      setStats((prev) => prev.map((s) => ({ ...s, value: s.value })));
     }, 1000);
     return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
-    setStats([
-      { label: "Git Sync", value: "synced", icon: <GitBranch className="size-5" />, status: "ok", trend: "main @ f676db0" },
-      { label: "Render Deploy", value: "live", icon: <Server className="size-5" />, status: "ok", trend: "dep-dcaseg67..." },
-      { label: "Tailscale", value: "2/3 online", icon: <Globe className="size-5" />, status: "warning", trend: "grokbot offline" },
-      { label: "Database", value: "PGlite + SQLite", icon: <Database className="size-5" />, status: "ok", trend: "migrations applied" },
-      { label: "Automation", value: "running", icon: <Activity className="size-5" />, status: "ok", trend: "every 15min" },
-      { label: "Memory", value: "active", icon: <Brain className="size-5" />, status: "ok", trend: "MEMORY.md + USER.md" },
-    ]);
+    let cancelled = false;
+    const fetchDb = async () => {
+      try {
+        const res = await fetch("/api/db/status");
+        const data = (await res.json()) as DbStatus;
+        if (!cancelled) setDbStatus(data);
+        setStats([
+          { label: "Git Sync", value: "synced", icon: <GitBranch className="size-5" />, status: "ok", trend: "main @ f676db0" },
+          { label: "Render Deploy", value: "live", icon: <Server className="size-5" />, status: "ok", trend: "dep-dcaseg67..." },
+          { label: "Tailscale", value: "2/3 online", icon: <Globe className="size-5" />, status: "warning", trend: "grokbot offline" },
+          { label: "Database", value: data.status === "connected" ? "connecté" : "erreur", icon: <Database className="size-5" />, status: data.status === "connected" ? ("ok" as const) : ("critical" as const), trend: `${data.backend} \u2022 ${data.location}` },
+          { label: "Automation", value: "running", icon: <Activity className="size-5" />, status: "ok", trend: "every 15min" },
+          { label: "Tables", value: data.tables.length.toString(), icon: <Shield className="size-5" />, status: "ok", trend: data.tables.join(", ") },
+        ]);
+      } catch {
+        if (!cancelled) setDbStatus({ status: "error", backend: "pglite", location: "n/a", version: "n/a", tables: [] });
+      }
+    };
+    fetchDb();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
-    const initialThoughts: AgentThought[] = [
-      { id: 1, timestamp: "2026-12-07 13:48", type: "decision", content: "Auto-setup report généré : repo sync, Render live, 2/3 Tailscale online" },
-      { id: 2, timestamp: "2026-12-07 13:30", type: "observation", content: "Détection grokbot-user-444058630 disconnected depuis ~3h20" },
-      { id: 3, timestamp: "2026-12-07 13:15", type: "action", content: "Migration 0009_dashboard.sql appliquée - table sprint_automation_runs créée" },
-      { id: 4, timestamp: "2026-12-07 12:00", type: "reflection", content: "Pattern détecté : automation runs s'accumulent, besoin cleanup strategy" },
-      { id: 5, timestamp: "2026-12-07 11:30", type: "action", content: "Push commit f676db0 - 'Show Tailscale as online only when a device really is.'" },
-      { id: 6, timestamp: "2026-12-07 10:00", type: "decision", content: "Baseline établie : repo main synced, Render free plan, auto-deploy enabled" },
-    ];
-    setThoughts(initialThoughts);
+    let cancelled = false;
+    const fetchThoughts = async () => {
+      try {
+        const res = await fetch("/api/db/execute", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sql: "select id, type, content, timestamp from agent_thoughts order by timestamp desc limit 50" }),
+        });
+        const data = await res.json();
+        if (!cancelled && data.ok) {
+          setThoughts((data.rows as Array<{ id: string; type: string; content: string; timestamp: string }>).map((r) => ({
+            id: r.id,
+            timestamp: r.timestamp,
+            type: r.type as AgentThought["type"],
+            content: r.content,
+          })));
+        }
+      } catch {
+        // Silently fail — thoughts table may not exist yet on first load
+      }
+    };
+    fetchThoughts();
+    return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (thoughts.length > 0) return;
+    const initial: AgentThought[] = [
+      { id: "seed-1", timestamp: "2026-12-07 14:25", type: "decision", content: "Création de la base de données agent locale sur Parrot via PGlite file-backed" },
+      { id: "seed-2", timestamp: "2026-12-07 14:25", type: "action", content: "Migration 0010_agent_db.sql : tables agent_state, webmaster_config, automation_logs, agent_thoughts" },
+      { id: "seed-3", timestamp: "2026-12-07 14:25", type: "action", content: "Routes API /api/db/status, /api/db/tables, /api/db/execute créées" },
+      { id: "seed-4", timestamp: "2026-12-07 14:25", type: "decision", content: "Chef d'orchestre activé : je garde la main sur l'application sprinter-web" },
+    ];
+    setThoughts(initial);
+  }, [thoughts]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -108,13 +153,7 @@ function NucleusPage() {
         <h2 className="font-display text-xl tracking-tight text-ink mb-4">État du Système</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {stats.map((stat) => (
-            <article
-              key={stat.label}
-              className={cn(
-                "relative p-5 rounded-2xl border transition-all duration-300 hover:shadow-lg",
-                getStatusColor(stat.status)
-              )}
-            >
+            <article key={stat.label} className={cn("relative p-5 rounded-2xl border transition-all duration-300 hover:shadow-lg", getStatusColor(stat.status))}>
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-xl bg-current/10">{stat.icon}</div>
@@ -125,28 +164,37 @@ function NucleusPage() {
                 </div>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-current/10 text-current font-medium capitalize">{stat.status}</span>
               </div>
-              {stat.trend && (
-                <p className="mt-3 text-xs text-muted font-mono">{stat.trend}</p>
-              )}
+              {stat.trend && <p className="mt-3 text-xs text-muted font-mono">{stat.trend}</p>}
             </article>
           ))}
         </div>
       </section>
 
+      <section aria-label="Database Detail">
+        {dbStatus && (
+          <article className="p-5 rounded-2xl border border-line bg-surface">
+            <h3 className="font-display text-lg text-ink mb-3 flex items-center gap-2">
+              <Database className="size-5 text-copper" /> Base de Données — Chef d'Orchestre
+            </h3>
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between"><dt className="text-muted">Statut</dt><dd className={cn("font-mono", dbStatus.status === "connected" ? "text-emerald-500" : "text-red-500")}>{dbStatus.status}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Backend</dt><dd className="font-mono text-ink">{dbStatus.backend}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Emplacement</dt><dd className="font-mono text-ink truncate max-w-xs">{dbStatus.location}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Version</dt><dd className="font-mono text-ink">{dbStatus.version}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Tables</dt><dd className="font-mono text-ink">{dbStatus.tables.length}</dd></div>
+            </dl>
+          </article>
+        )}
+      </section>
+
       <section aria-label="Agent Thought Stream">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display text-xl tracking-tight text-ink">Flux de Pensée</h2>
-          <div className="flex items-center gap-2 text-sm text-muted">
-            <Monitor className="size-4" />
-            <span>{thoughts.length} entrées</span>
-          </div>
+          <div className="flex items-center gap-2 text-sm text-muted"><Monitor className="size-4" /><span>{thoughts.length} entrées</span></div>
         </div>
         <div className="space-y-3">
           {thoughts.map((thought) => (
-            <article
-              key={thought.id}
-              className="relative p-4 rounded-xl border border-line bg-surface hover:border-copper/30 transition-colors"
-            >
+            <article key={thought.id} className="relative p-4 rounded-xl border border-line bg-surface hover:border-copper/30 transition-colors">
               <div className="flex items-start gap-3">
                 <div className="flex-shrink-0 mt-0.5">{getTypeIcon(thought.type)}</div>
                 <div className="flex-1 min-w-0">
@@ -168,11 +216,11 @@ function NucleusPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <article className="p-5 rounded-2xl border border-line bg-surface">
             <h3 className="font-display text-lg text-ink mb-3 flex items-center gap-2">
-              <Shield className="size-5 text-copper" />
-              Rôle
+              <Shield className="size-5 text-copper" /> Rôle
             </h3>
             <ul className="space-y-2 text-sm text-muted">
               <li className="flex items-center gap-2"><Zap className="size-4 text-copper" /> Webmaster &amp; Noyau du projet</li>
+              <li className="flex items-center gap-2"><Zap className="size-4 text-copper" /> Base de données locale sur Parrot (PGlite)</li>
               <li className="flex items-center gap-2"><Zap className="size-4 text-copper" /> Automatisation continue (15min)</li>
               <li className="flex items-center gap-2"><Zap className="size-4 text-copper" /> Git sync + Render deploy watch</li>
               <li className="flex items-center gap-2"><Zap className="size-4 text-copper" /> Tailscale health monitoring</li>
@@ -181,16 +229,17 @@ function NucleusPage() {
           </article>
           <article className="p-5 rounded-2xl border border-line bg-surface">
             <h3 className="font-display text-lg text-ink mb-3 flex items-center gap-2">
-              <Brain className="size-5 text-copper" />
-              Contexte Actif
+              <Brain className="size-5 text-copper" /> Contexte Actif
             </h3>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between"><dt className="text-muted">Repo</dt><dd className="font-mono text-ink">zyko69i/sprinter-web</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Branch</dt><dd className="font-mono text-ink">main</dd></div>
-              <div className="flex justify-between"><dt className="text-muted">Commit</dt><dd className="font-mono text-ink">f676db0</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Commit</dt><dd className="font-mono text-ink">ea47664</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Deploy</dt><dd className="font-mono text-ink">Render (Frankfurt, Free)</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Tailnet</dt><dd className="font-mono text-ink">taila4296a.ts.net</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Runtime</dt><dd className="font-mono text-ink">OpenClaw on parrot</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Base de données</dt><dd className="font-mono text-ink">PGlite (file-backed sur Parrot)</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Chef d'orchestre</dt><dd className="font-mono text-ink text-emerald-500">Actif</dd></div>
             </dl>
           </article>
         </div>
@@ -198,7 +247,7 @@ function NucleusPage() {
 
       <footer className="pt-8 border-t border-line">
         <p className="text-center text-sm text-muted font-mono">
-          ⟪ OpenClaw Agent ⟫ — Gestion autonome de sprinter-web — <span className="text-copper">Prochaine sync dans {(15 - (parseInt(uptime.replace("s", "")) % 900) / 60).toFixed(0)}min</span>
+          ⟪ OpenClaw Agent ⟫ — Gestion autonome de sprinter-web — <span className="text-copper">Base locale sur Parrot — Chef d'orchestre actif</span>
         </p>
       </footer>
     </div>
